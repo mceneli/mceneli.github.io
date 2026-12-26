@@ -3045,4 +3045,18 @@ async function boot(){try{initGL($('cv'));makeAtlas()}catch(e){$('ldt').textCont
   H.onFall=()=>{};S.chr={...CH0,...S.chr};applyChar();applyQ();T.reload();inputs();show('ld',0);title();window.ready=1;if(!window.NOLOOP)requestAnimationFrame(n=>{last=n;frame(n)})}
 boot();
 </script>
+<script>
+// Oyuncu sayacı: yalnızca mceneli.github.io'da, her tarayıcıyı bir kez sayar (oynamaya başlayınca)
+if(location.hostname=='mceneli.github.io'){
+  const AD='montunuyirt1_sayildi';let bekle=0;
+  const is=setInterval(()=>{
+    try{if(localStorage.getItem(AD))return clearInterval(is)}catch(e){}
+    if(bekle||(G.mode!='tear'&&G.mode!='mis'))return;
+    bekle=1;
+    fetch('https://abacus.jasoncameron.dev/hit/mceneli-montunuyirt/oyuncu',{keepalive:true}).then(r=>{
+      if(!r.ok)throw 0;clearInterval(is);try{localStorage.setItem(AD,'1')}catch(e){}
+    }).catch(()=>setTimeout(()=>bekle=0,30000));
+  },2000);
+}
+</script>
 </body></html>
