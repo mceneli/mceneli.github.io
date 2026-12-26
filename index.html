@@ -161,6 +161,8 @@ float golge(vec3 s){
  return S/float(NP);
 #endif
 }
+// yüzde gürültülü yumuşak gölge noktalı görünüyor: sabit örnekli, pürüzsüz ve hafif gölge
+float yuzGolge(vec3 s){float S=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)S+=texture(uSh,s+vec3(vec2(i,j)*uShT*1.7,0));return mix(1.,S/25.,.7);}
 vec3 bump(vec3 N,float h){vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx);float d=dot(dx,r1);return normalize(abs(d)*N-sign(d)*(dFdx(h)*r1+dFdy(h)*r2)+1e-9*N);}
 float ell(vec2 p,vec2 r){return (length(p/r)-1.)*min(r.x,r.y);}
 float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,d=b-a;return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.));}
@@ -181,7 +183,7 @@ void main(){
  else if(m==17.){float n;tex(4.,vR,N,9.,n);float tel=ns(vec3(vR.x*420.+vR.y*160.,vR.y*70.,vR.z*420.));c=uHair*uHair*(.7+.6*n)*(.55+.9*tel);N=nm(N,.008);gl=.25;sh=24.;sw=vec3(.12);}
  else if(m==20.){ // göz yuvarı: ak, iris, parlama ve açılıp kapanan kapak
   float cry=uCry.x,bl=uCry.y,er=uFace.x;vec2 e=vec2(abs(vR.x)-uFace.y,vR.y-1.672)/er,q=e-vec2(uCry.z*sign(vR.x)*.22,-.06-.08*cry);
-  float open=(1.-bl)*(1.-.18*cry),yl=-.72+.2*e.x*e.x+.12*cry,yu=mix(yl,.62-.3*e.x*e.x,open),dk=min(yu-e.y,e.y-yl),k=smoothstep(-.03,.03,dk),r=length(q);
+  float open=(1.-bl)*(1.-.18*cry),yl=-.82+.2*e.x*e.x+.14*cry,yu=mix(yl,.8-.3*e.x*e.x,open),dk=min(yu-e.y,e.y-yl),k=smoothstep(-.03,.03,dk),r=length(q);
   vec3 ak=mix(vec3(.82,.79,.75),vec3(.82,.3,.27),cry*(.3+.4*smoothstep(.3,.9,abs(e.x)))+cry*.35*smoothstep(.62,.8,ns(vR*520.)));ak*=1.-.35*smoothstep(.55,1.,length(e));
   float ir=smoothstep(.53,.49,r),ray=ns(vec3(atan(q.y,q.x)*11.,r*9.,0.));vec3 ic=uEyeC*(.75+1.1*ray*smoothstep(.2,.45,r))*(1.-.6*smoothstep(.38,.52,r));
   vec3 gz=mix(ak,ic,ir);gz=mix(gz,vec3(.008),smoothstep(.27,.23,r));gz*=1.-.55*smoothstep(.34,.0,yu-e.y); // üst kapağın gölgesi
@@ -200,9 +202,10 @@ void main(){
    c*=1.-.22*smoothstep(.35,.0,abs(length(e/vec2(1.3,1.12))-1.05))*step(0.,e.y);
    float tb=smoothstep(.5,.0,length((e-vec2(0,-1.35))/vec2(1.2,.55)));c=mix(c,c*vec3(1.05,.62,.6),tb*(.25+.75*cry));N=bump(N,tb*cry*.006);
    c=mix(c,c*vec3(1.02,.6,.56),cry*smoothstep(.9,.0,abs(length(e/vec2(1.25,1.05))-1.)));
-   // kaşlar tel tel
-   float a=.018*cry;vec2 bp=p-vec2(uFace.y,.034*(er/.0235-1.)*.6);float tel=ns(vec3(bp.x*230.+bp.y*190.,bp.y*640.-bp.x*260.,sd*7.));
-   d=seg(bp,vec2(.02,.056+a),vec2(.088,.061-a*1.2))-.0088*uFace.z*(1.-.45*smoothstep(.04,.09,bp.x));c=mix(c,uHair*uHair*(.45+.9*tel),smoothstep(.004,-.003,d+(tel-.5)*.008));
+   // kaşlar: her gözün tam üstünde, ortası kalın ve kavisli; ağlayınca iç uçları kalkar
+   float a=.016*cry,kk=uFace.z;vec2 bp=vec2(p.x-uFace.y,p.y-.012-er*1.34-.004);float tel=ns(vec3(bp.x*260.+bp.y*120.,bp.y*520.-bp.x*160.,sd*7.));
+   d=min(seg(bp,vec2(-.026,a),vec2(.002,.008)),seg(bp,vec2(.002,.008),vec2(.03,.001-a*.6)))-.0085*(.45+.55*kk)*(1.-.35*smoothstep(.008,.032,bp.x));
+   c=mix(c,uHair*uHair*(.6+.5*tel),smoothstep(.0022,-.0022,d+(tel-.5)*.0028));
    vec2 mo=vec2(vR.x,p.y+.098);float w=.034+.018*cry,hh=.006+.034*uCry.w;mo.y+=mo.x*mo.x*6.*cry;d=ell(mo,vec2(w,hh));
    c=mix(c,c*vec3(.82,.48,.46),smoothstep(.013,.003,d));c=mix(c,vec3(.12,.015,.015),smoothstep(.002,-.003,d));
    if(d<-.004&&uCry.w>.15&&mo.y>hh*.45)c=vec3(.8,.76,.62);
@@ -268,7 +271,7 @@ void main(){
  vec3 ob=vP-uAO[2].xyz;if(uAO[2].w>0.&&dot(ob,ob)<(Q>1?9.:2.6))for(int i=0;i<(Q>1?8:5);i++){vec3 d=uAO[i].xyz-vP;float r=uAO[i].w,l=dot(d,d);if(r>0.&&l<1.)ao*=1.-clamp(max(0.,dot(normalize(vN),d))*r*r/(l*sqrt(l)+1e-4),0.,.82);}
 #endif
  vec3 L=(uSky*(.5+.5*N.y)+uGnd*(.5-.5*N.y))*ao;ao=.45+.55*ao;
- vec3 s=vS.xyz/vS.w*.5+.5;float S=1.;if(dot(N,uSun)>-.25&&all(greaterThan(s,vec3(.005)))&&all(lessThan(s,vec3(.995)))){s.z-=.0009;S=golge(s);}
+ vec3 s=vS.xyz/vS.w*.5+.5;float S=1.;if(dot(N,uSun)>-.25&&all(greaterThan(s,vec3(.005)))&&all(lessThan(s,vec3(.995)))){s.z-=.0009;S=m==10.||m==20.?yuzGolge(s):golge(s);}
  // Pürüzlülük haritası GGX parlamasına girer; ten, kar ve ince kumaşta ışık yüzeyin altına yayılır
  float a0=2./(sh+2.),al=clamp(a0*mix(.35,2.1,gM.z),.004,1.),rl=dot(N,uSun),nv=max(.0,dot(N,V));
  #define GG(H) gg(dot(N,H),a0,al)
@@ -458,14 +461,16 @@ function bodyCol(q){const p=mir(q),n=fbm(q[0]*2+3,q[1]*2+3,8,7);if(p[1]<.115||(p
   if(p[1]>1.42)return[.8,.58,.44,16];const st=(q[1]*17%1)>.5?1:.72;return[.66*st,.62*st,.5*st,6]}
 const smax=(a,b,k)=>-smin(-a,-b,k);
 // göz: yarıçap ve merkezden uzaklık; iki göz birbirine ve buruna binmesin diye sınırlanır
-const EY=1.672,eyeOf=o=>{const r=.031*(.45+.55*o.gz);return[r,max(r+.013,.052+o.ga*.011)]};
+const EY=1.672,eyeOf=o=>{const r=.0395*(.6+.4*o.gz);return[r,max(r+.013,.052+o.ga*.011)]};
+function sdNose(d,p,o){const N=o.bn,s=.55+.45*N,ty=1.634-.008*max(0,N-1),tz=.164+.012*N;
+  d=smin(d,cap(p,[0,1.7,.146],[0,ty+.008,tz-.004],.0085+.004*N),.018);d=smin(d,elp(p,[0,ty,tz],[.021*s,.019*s,.022*s]),.012); // burun sırtı ve ucu
+  d=smin(d,elp(p,[.019*s,ty-.008*s,tz-.014],[.014*s,.012*s,.014*s]),.008);return smax(d,-elp(p,[.011*s,ty-.019*s,tz-.004],[.0065*s,.006*s,.009*s]),.004)} // kanat, delik
 function sdSkull(p,o){const N=o.bn,K=o.kl,s=.55+.45*N,ty=1.634-.008*max(0,N-1),tz=.164+.012*N;
   let d=elp(p,[0,1.66,0],[.15,.175,.16]);if(d>.1&&p[1]>1.5)return d-.08; // kafadan uzak noktada ayrıntıyı hesaplama
   d=smin(d,elp(p,[0,1.565,.022],[.11,.088,.115]),.06);
   d=smin(d,cap(p,[0,1.515,.095],[.092,1.555,.03],.028),.045);d=smin(d,elp(p,[0,1.513,.112],[.036,.028,.03]),.028); // çene
   d=smin(d,elp(p,[.078,1.625,.096],[.044,.032,.044]),.035);d=smin(d,cap(p,[.014,1.716,.146],[.088,1.718,.122],.015),.028); // elmacık, kaş kemiği
-  d=smin(d,cap(p,[0,1.7,.146],[0,ty+.008,tz-.004],.0085+.004*N),.018);d=smin(d,elp(p,[0,ty,tz],[.021*s,.019*s,.022*s]),.012); // burun sırtı ve ucu
-  d=smin(d,elp(p,[.019*s,ty-.008*s,tz-.014],[.014*s,.012*s,.014*s]),.008);d=smax(d,-elp(p,[.011*s,ty-.019*s,tz-.004],[.0065*s,.006*s,.009*s]),.004); // kanat, delik
+  d=sdNose(d,p,o);
   d=smin(d,cap(p,[0,1.573,.141],[.027,1.568,.133],.0065),.012);d=smin(d,cap(p,[0,1.548,.138],[.022,1.552,.132],.0075),.012); // dudaklar
   const ex=.15+.006*K;d=smin(d,elp(p,[ex,1.65,-.008],[.02*(.5+.5*K),.043*K,.03*K]),.014);d=smax(d,-elp(p,[ex+.02*(.5+.5*K),1.653,-.002],[.014,.026*K,.017*K]),.007); // kulak
   d=smin(d,elp(p,[ex+.008,1.643,.014*K],[.007,.01*K,.007]),.006);
@@ -473,13 +478,13 @@ function sdSkull(p,o){const N=o.bn,K=o.kl,s=.55+.45*N,ty=1.634-.008*max(0,N-1),t
 // yüzün o noktadaki ön yüzeyi (z), göz çukuru açılmadan
 const eyeZ=o=>{const x=eyeOf(o)[1];let z=.26;while(z>.05&&sdSkull([x,EY,z],o)>0)z-=.002;return z};
 function sdHead(q,o=CH0,zs=eyeZ(o)){const p=mir(q),[r,x]=eyeOf(o);let d=sdSkull(p,o);
-  d=smax(d,-elp(p,[x,EY,zs+.012],[r*1.3,r*1.08,.031]),.01);
+  d=smax(d,-elp(p,[x,EY,zs+.012],[r*1.16,r*1.06,.034]),.01);d=sdNose(d,p,o);
   // göz kapakları: çukurun üstünde ve altında kabaran iki yay
   d=smin(d,smin(cap(p,[x-r*1.05,EY+.001,zs-.006],[x,EY+r*.93,zs+.001],.0058),cap(p,[x,EY+r*.93,zs+.001],[x+r*1.1,EY+.002,zs-.014],.0058),.006),.007);
   return smin(d,smin(cap(p,[x-r,EY-.004,zs-.009],[x,EY-r*.9,zs-.004],.0042),cap(p,[x,EY-r*.9,zs-.004],[x+r,EY-.002,zs-.016],.0042),.006),.006)}
 // göz yuvarları kafa ağına eklenir; böylece bütün karakterlerde (kalabalık dahil) kendiliğinden olur
 function addEyes(m,o,zs){const[r,x]=eyeOf(o),n=m.P.length/3,P=[...m.P],N=[...m.N],T=[...m.T],A=20,B=14;
-  [-1,1].forEach(s=>{const b=P.length/3;for(let j=0;j<=B;j++){const v=j/B*PI;for(let i=0;i<=A;i++){const u=i/A*TAU,d=[sin(v)*sin(u),cos(v),sin(v)*cos(u)];N.push(...d);P.push(s*x+d[0]*r,EY+d[1]*r,zs+.001-r+d[2]*r)}}
+  [-1,1].forEach(s=>{const b=P.length/3;for(let j=0;j<=B;j++){const v=j/B*PI;for(let i=0;i<=A;i++){const u=i/A*TAU,d=[sin(v)*sin(u),cos(v),sin(v)*cos(u)];N.push(...d);P.push(s*x+d[0]*r,EY+d[1]*r,zs+.008-r+d[2]*r)}}
     for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=b+j*(A+1)+i,c=a+A+1;T.push(a,c,a+1,a+1,c,c+1)}});
   m.P=new Float32Array(P);m.N=new Float32Array(N);m.T=new Uint32Array(T);m.gozden=n;return m}
 // --- özelleştirme: şapka, saç, bıyık, sakal, gözlük ---
@@ -514,7 +519,7 @@ function sdTakke(q){const a=Math.atan2(q[0],q[2]),y0=hy(q);
 const sdHair=(q,o)=>{let d;if(o.sac==3)d=elp(q,[0,1.745,-.03],[.205,.2,.205])+.008*sin(q[0]*70)*sin(q[1]*70)*sin(q[2]*70);else d=elp(q,[0,1.685,-.01],[.162,.181,.174]);d=max(d,1.685+.5*q[2]-q[1]);if(o.sac==2)d=min(d,max(elp(q,[0,1.61,-.07],[.168,.17,.115]),q[2]-.0));if(o.sapka)d=max(d,q[1]-1.758);return d};
 const sdStache=(q,o)=>{const N=max(0,o.bn-1.15),p=mir([q[0],q[1]+.016*N,q[2]-.012*N*(1-min(1,abs(q[0])*9))]),t=o.biyik;if(t==2)return cap(p,[.012,1.6,.172],[.06,1.592,.148],.006);if(t==3)return smin(smin(cap(p,[.008,1.602,.175],[.06,1.586,.158],.016),cap(p,[.06,1.586,.158],[.108,1.6,.13],.012),.015),cap(p,[.108,1.6,.13],[.128,1.636,.122],.007),.015);return smin(cap(p,[.008,1.602,.172],[.05,1.588,.15],.014),cap(p,[.05,1.588,.15],[.082,1.602,.115],.008),.012)};
 const sdBeard=q=>{const p=mir(q);let d=elp(p,[0,1.508,.075],[.085,.055,.075]);d=smin(d,cap(p,[.05,1.52,.1],[.125,1.6,.055],.024),.04);return smin(d,cap(p,[.125,1.6,.055],[.142,1.69,.02],.016),.03)+.004*sin(q[0]*110)*sin(q[1]*110)};
-const sdGlass=(q,o,zs=eyeZ(o))=>{const p=mir(q),[er,x]=eyeOf(o),z=zs+.022,r=max(.034,er*1.4),k=[p[0]-x,p[1]-1.672,p[2]-z+p[0]*.25];return min(Math.hypot(Math.hypot(k[0],k[1])-r,k[2])-.0052,cap(p,[0,1.678,z],[x-r,1.676,z-.005],.0045),cap(p,[x+r,1.678,z-(x+r)*.25],[.152,1.68,.0],.0045))};
+const sdGlass=(q,o,zs=eyeZ(o))=>{const p=mir(q),[er,x]=eyeOf(o),z=zs+.022,r=max(.036,er*1.18),k=[p[0]-x,p[1]-1.672,p[2]-z+p[0]*.25];return min(Math.hypot(Math.hypot(k[0],k[1])-r,k[2])-.0052,cap(p,[0,1.678,z],[x-r,1.676,z-.005],.0045),cap(p,[x+r,1.678,z-(x+r)*.25],[.152,1.68,.0],.0045))};
 // Karakterin değişen parçalarını örer; yalnızca ayarı değişen parça yeniden yapılır
 function buildChar(o,old={},only,kaba){const r={},mk=(k,key,f)=>{if(only&&k!=only)return;if(old[k]&&old[k].key===key){r[k]=old[k];return}freeSkin(old[k]);const m=f();r[k]=m?uploadSkin(m):{};r[k].key=key};
   mk('head',[o.bn,o.kl,o.gz,o.ga,kaba?1:0].join('|'),()=>{const zs=eyeZ(o),m=addEyes(nets(q=>sdHead(q,o,zs),[-.21,1.4,-.18],[.21,1.86,.25],kaba?.011:.0072),o,zs);let i=0;return skin(m,()=>[.84,.6,.45,i++<m.gozden?10:20],2)});
