@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["borsa/bot/fiyat.py", ".github/workflows/borsa-fiyat.yml"]
+    paths: ["borsa/bot/fiyat.py", "borsa/bot/neden.py", ".github/workflows/borsa-fiyat.yml"]
 permissions:
   contents: write
   actions: write
@@ -22,13 +22,16 @@ jobs:
       - name: Borsa saatlerinde 10 dakikada bir
         env:
           GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
+          git clone -q --depth 1 --branch borsa-canli "https://github.com/${GITHUB_REPOSITORY}" /tmp/onceki && cp /tmp/onceki/canli.json /tmp/neden.json || true
           U="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"; bas=$(date +%s); hata=0; ilk=1
           cek() {
             rm -rf /tmp/veri /tmp/canli
             git pull -q --ff-only origin main || true
             git clone -q --depth 1 --branch borsa-veri "https://github.com/${GITHUB_REPOSITORY}" /tmp/veri || return 1
             timeout 240 python3 borsa/bot/fiyat.py /tmp/veri/fiyat.json /tmp/canli || return 1
+            timeout 200 python3 borsa/bot/neden.py /tmp/veri /tmp/canli /tmp/neden.json || echo "sebepler alınamadı"
             ( cd /tmp/canli && git init -q -b borsa-canli && git config user.name "github-actions[bot]" \
               && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" \
               && git add . && git commit -qm "Fiyat" && git push -qf "$U" borsa-canli )

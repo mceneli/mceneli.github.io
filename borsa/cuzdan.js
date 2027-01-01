@@ -123,10 +123,21 @@
   const ZARAR = 0.20, ZARAR2 = 0.35, SURE = 30;
   const asil = (sec, k) => { for (const [a, f] of Object.entries((sec && sec.kat2) || {})) if (f === k) return a; return null; }; // 2x fonun asıl hissesi
   const enAz = (c, k) => Math.max(k.startsWith("B:") ? 10 : 20, komisyon(c, k) * 100); // komisyon bir alışın %1'ini geçmesin
+  // Ana para büyüdükçe risk azalır: 10.000 dolarda 0, 100.000 dolarda 1, arası yavaş yavaş.
+  const buyukluk = V => Math.max(0, Math.min(1, Math.log10(Math.max(1, V) / 1e4)));
+  function hedefle(h, V) { // NASDAQ payının beşte birine kadarı altın ve fona, Bitcoin payının yarısına kadarı fona geçer
+    const s = buyukluk(V), w = { ...h }, n = Math.round((h.NDX || 0) * 0.2 * s), b = Math.round((h.BTC || 0) * 0.5 * s), a = Math.floor(n / 2);
+    w.NDX = (h.NDX || 0) - n; w.BTC = (h.BTC || 0) - b; w.GOLD = (h.GOLD || 0) + a; w.FON = (h.FON || 0) + n - a + b; return w;
+  }
+  function sepetle(sec, k, V) {
+    const s = buyukluk(V), l = (sec && sec.sepet && sec.sepet[k]) || [], f = k === "XU" && sec && sec.sepet && sec.sepet.XUF || [];
+    if (k === "NDX") return l.map(x => x.y ? { ...x, w: x.w * (1 - s / 2) } : x); // yenilikçi küçük şirketlerin payı yarıya kadar iner
+    return f.length && s > 0 ? [...l.map(x => ({ ...x, w: x.w * (1 - s) })), ...f.map(x => ({ ...x, w: x.w * s }))].filter(x => x.w > 1e-6) : l;
+  }
   function bol(F, c, k, hedefTutar, sec, satilan = []) { // k payını hangi hisselere böleceğiz? Yetmiyorsa endeks.
-    let l = ((sec && sec.sepet && sec.sepet[k]) || []).filter(x => son(F, x.k) != null);
+    let l = sepetle(sec, k, deger(F, c)).filter(x => son(F, x.k) != null);
     if (satilan.length) { // satılanın yerine sıradaki adayı koy
-      const ay = new Set(l.map(x => x.k)), y = (((sec.yedek || {})[k]) || []).filter(a => son(F, a) != null && !ay.has(a) && !c.v[a] && !satilan.includes(a));
+      const ay = new Set(l.map(x => x.k)), y = (k === "XU" && buyukluk(deger(F, c)) >= 0.5 ? [] : ((sec.yedek || {})[k]) || []).filter(a => son(F, a) != null && !ay.has(a) && !c.v[a] && !satilan.includes(a));
       l = l.filter(x => !satilan.includes(x.k));
       for (let i = 0; i < satilan.length && y.length && l.length < 10; i++) l.push({ k: y.shift(), w: k === "XU" ? 0.1 : 0.12, n: "Satılanın yerine" });
     }
@@ -150,7 +161,7 @@
     return null;
   }
   function emirler(F, c, hedef, sec) {
-    const V = deger(F, c), e = [], kalan = {}; if (V < 1) return e;
+    const V = deger(F, c), e = [], kalan = {}; if (V < 1) return e; hedef = hedefle(hedef, V);
     for (const [k, h] of Object.entries(c.v)) kalan[k] = deger1(F, k, h);
     let bos = c.nakit;
     const satEkle = (k, x, n) => { const d = kalan[k]; x = Math.min(x, d); if (x <= komisyon(c, k)) return; e.push({ y: "SAT", k, d: x, oran: Math.min(1, x / deger1(F, k, c.v[k])), n }); bos += x - komisyon(c, k); kalan[k] = d - x; };
@@ -192,5 +203,5 @@
     for (const a of liste) { const h = a.y === "SAT" ? sat(F, c, a.k, a.oran) : al(F, c, a.k, Math.min(a.d, c.nakit)); if (a.oto && c.v[a.k]) c.v[a.k].oto = 1; if (h) return h; }
     return null;
   }
-  g.Cuzdan = { TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
+  g.Cuzdan = { buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
 })(typeof window === "undefined" ? globalThis : window);

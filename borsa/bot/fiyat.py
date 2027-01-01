@@ -49,7 +49,8 @@ def altin():
 
 def main(veri, cikti):
     F = json.loads(pathlib.Path(veri).read_text("utf-8")); cikti = pathlib.Path(cikti); (cikti / "g").mkdir(parents=True, exist_ok=True)
-    ks = [k for k in F["s"] if k not in ("FON", "GOLD")]
+    fon = {"B:" + k for k in json.loads(pathlib.Path(veri).with_name("veri.json").read_text("utf-8")).get("fonlar", {})}  # fonların gün içi fiyatı yok
+    ks = [k for k in F["s"] if k not in ("FON", "GOLD") and k not in fon]
     with ThreadPoolExecutor(4) as p: sonuc = {k: v for o in p.map(parca, [ks[i:i + 20] for i in range(0, len(ks), 20)]) for k, v in o.items()}
     try: sonuc["GOLD"] = altin() or {}
     except Exception as e: print("altın alınamadı", type(e).__name__)

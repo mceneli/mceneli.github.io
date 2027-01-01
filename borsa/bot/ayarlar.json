@@ -3,7 +3,6 @@
   "yillik_enflasyon": 30.08,
   "ayar_tarihi": "2026-12-31",
   "fon_net_orani": 0.825,
-  "secim_tarihi": null,
   "temel_dagilim": {"NDX": 30, "XU": 5, "GOLD": 30, "FON": 35, "BTC": 0},
   "sayfa": "https://mceneli.github.io/borsa/"
 }

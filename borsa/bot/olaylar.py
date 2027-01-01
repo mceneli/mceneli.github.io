@@ -1,4 +1,4 @@
-"""Yaklaşan önemli olaylar. Merkez bankası ve veri günleri her yıl sonunda elle yenilenir; bilanço günleri her gün Yahoo'dan gelir.
+"""Yaklaşan önemli olaylar. Fed ve Merkez Bankası günleri kaynak.py ile sitelerinden, bilanço günleri Yahoo'dan her gün yenilenir.
 Kaynaklar: federalreserve.gov (toplantılar bir önceki toplantıda kesinleşir), bls.gov, TCMB 2027 Para Politikası Metni.
 TÜİK'in yalnız 4 Ocak tarihi kesin; sonrakiler ayın 3'ü ya da izleyen ilk iş günü olarak tahmin edildi."""
 import datetime as dt, json
@@ -13,14 +13,27 @@ TAKVIM = [ # tür, saat dilimi, saat, ay-günler (2027)
     ("tufe_tr", TR, (10, 0), "01-04 02-03 03-03 04-05 05-03 06-03 07-05 08-03 09-03 10-04 11-03 12-03")]
 DEVLER = "NVDA AAPL MSFT GOOGL AMZN META AVGO TSLA".split()
 
-def takvim(simdi=None, gun=75):
-    simdi = simdi or dt.datetime.now(dt.timezone.utc); o = []
-    for tur, dilim, (s, d), gunler in TAKVIM:
-        for g in gunler.split():
-            t = dt.datetime(2027, int(g[:2]), int(g[3:]), s, d, tzinfo=dilim).astimezone(dt.timezone.utc)
-            if simdi - dt.timedelta(hours=1) < t < simdi + dt.timedelta(days=gun):
-                o.append({"t": t.strftime("%Y-%m-%dT%H:%MZ"), "tur": tur, "tahmini": tur == "tufe_tr" and g != "01-04"})
-    return sorted(o, key=lambda a: a["t"])
+def tahmini_gunler(yil):
+    """Resmi takvimi okunamayan veriler için sonraki yılların yaklaşık günleri (uygulamada "tahmini" yazar)."""
+    hafta_ici = lambda d: d + dt.timedelta(days=(7 - d.weekday()) if d.weekday() > 4 else 0); o = []
+    for a in range(1, 13):
+        ilk = dt.date(yil, a, 1); cuma = ilk + dt.timedelta(days=(4 - ilk.weekday()) % 7)
+        if a == 1 and cuma.day < 4: cuma += dt.timedelta(days=7)
+        o += [("istihdam", cuma), ("tufe_abd", hafta_ici(dt.date(yil, a, 12))), ("tufe_tr", hafta_ici(dt.date(yil, a, 4 if a == 1 else 3)))]
+    return o
+
+def takvim(kaynak=None, simdi=None, gun=75):
+    """kaynak: Fed ve Merkez Bankası'nın her gün sitelerinden okunan günleri; yoksa bu dosyadaki 2027 günleri."""
+    simdi = simdi or dt.datetime.now(dt.timezone.utc); g = {}
+    for tur, dilim, saat, gunler in TAKVIM:
+        d = [(dt.date(2027, int(x[:2]), int(x[3:])), tur == "tufe_tr" and x != "01-04") for x in gunler.split()]
+        y = (kaynak or {}).get({"fed": "fed", "tcmb": "ppk"}.get(tur))
+        if y: d = [(dt.date.fromisoformat(x), False) for x in y["d"]]
+        if tur not in ("fed", "tcmb"): d += [(t, True) for yil in {simdi.year, simdi.year + 1} if yil > 2027 for a, t in tahmini_gunler(yil) if a == tur]
+        for t, tah in d:
+            z = dt.datetime(t.year, t.month, t.day, *saat, tzinfo=dilim).astimezone(dt.timezone.utc)
+            if simdi - dt.timedelta(hours=1) < z < simdi + dt.timedelta(days=gun): g[(tur, t)] = {"t": z.strftime("%Y-%m-%dT%H:%MZ"), "tur": tur, "tahmini": tah}
+    return sorted(g.values(), key=lambda a: a["t"])
 
 def bilanco(onceki, kodlar, gun=75):
     """{kod: [New York günü, tahmini mi]}. Taramada o gün çıkmayan şirketin eski kaydı korunur."""
@@ -29,7 +42,9 @@ def bilanco(onceki, kodlar, gun=75):
         try: q = json.loads(veri.indir(f"https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds={ad}&count=250", 2))["finance"]["result"][0]["quotes"]
         except Exception as e: print("bilanço günleri yok:", type(e).__name__); continue
         for x in q:
+            e = (onceki or {}).get(x["symbol"])
+            if e and -4 <= (dt.date.fromisoformat(e[0]) - bugun).days < 0: continue  # yeni açıklanan bilançonun gününü hemen silme
             if x.get("earningsTimestampStart") and x["symbol"] in kodlar:
                 o[x["symbol"]] = [dt.datetime.fromtimestamp(x["earningsTimestampStart"], NY).strftime("%Y-%m-%d"), bool(x.get("isEarningsDateEstimate", True))]
     o = {**(onceki or {}), **o}
-    return {k: v for k, v in sorted(o.items()) if 0 <= (dt.date.fromisoformat(v[0]) - bugun).days <= gun}
+    return {k: v for k, v in sorted(o.items()) if -4 <= (dt.date.fromisoformat(v[0]) - bugun).days <= gun}  # son günler, hareketin sebebi olabilir
