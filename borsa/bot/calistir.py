@@ -84,6 +84,20 @@ def main(cikti):
         if y:
             a["haber"] = y["neden"]
             if y["bozulma"]: a["karar"] = "UZAK DUR"
+    # Payların hisselere bölünmesi: 3 güçlü ama düşmüş + 4 hızlı büyüyen + küçük payla 1 yenilikçi; BIST'te en güçlü 5 hisse
+    sec = lambda l, n, haric=(): [a for a in l if a["karar"] == "AL" and a["kod"] not in haric][:n]
+    s1 = sec(yildiz, 4); s2 = sec(guclu, 3, {a["kod"] for a in s1}); s3 = sec(yenilik, 1, {a["kod"] for a in s1 + s2})
+    pay = (0.95 if s3 else 1) / max(1, len(s1 + s2))
+    oneri_genis = kurallar.hisse_onerileri(B[[k for k in BIST if k in B]], 15)
+    sepet = {"NDX": [{"k": "N:" + a["kod"], "w": round(pay, 4), "n": "Hızlı büyüyor" if a in s1 else "Güçlü ama düşmüş"} for a in s1 + s2]
+                    + [{"k": "N:" + a["kod"], "w": 0.05, "n": "Yenilikçi, yüksek risk"} for a in s3],
+             "XU": [{"k": "B:" + a["kod"], "w": 0.2, "n": "12 aydır en güçlülerden"} for a in oneri_genis[:5]]}
+    # Satılan hissenin yerine sıradaki aday
+    var = {a["kod"] for a in s1 + s2 + s3}
+    yedek = {"NDX": ["N:" + a["kod"] for a in sec(yildiz + guclu, 20, var)], "XU": ["B:" + a["kod"] for a in oneri_genis[5:]]}
+    uzak = {a["kod"] for a in guclu + yenilik + yildiz if a["karar"] == "UZAK DUR"}
+    genis = kurallar.dusmus_gucluler(N[[k for k in N if k in TEKNO]], 15) + kurallar.yildizlar(T, ndx, 15) + kurallar.yenilikciler(Y[[k for k in Y if k in YENILIK or kesif.get(k, 0) <= 8e9]], 15)
+    kalir = ["N:" + k for k in sorted({a["kod"] for a in genis} - uzak)] + ["B:" + a["kod"] for a in oneri_genis]
     ek = (yorum or {}).get("genel", {}).get("NDX", 0)
     ham = dict(p)
     for v, k in (("gun", .01), ("hafta", .01), ("ay", .0075)): p[v] = min(.9, max(.1, p[v] + k * ek))
@@ -125,7 +139,7 @@ def main(cikti):
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},
            "btc": btc, "eth": eth, "fon": {"faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
-           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "tarama": len(T.columns), "hareketler": hareket,
+           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
            "deprem": dep, "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
            "haber": {"durum": gdurum, "ozet": (yorum or {}).get("ozet", ""), "model": (yorum or {}).get("model"), "genel": (yorum or {}).get("genel"),
                      "liste": yorum["haberler"] if yorum else [{**b, "ozet": "", "etki": None} for b in bas if b["konu"]][::3][:12]}}

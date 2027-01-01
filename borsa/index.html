@@ -101,7 +101,8 @@ function cuzdanlar() {
 function ayarlar() {
   const c = cz(), a = h("input", { inputmode: "decimal", value: say(c.komAbd) }), b = h("input", { inputmode: "decimal", value: say(c.komBist) }), hat = h("p", { cls: "hat", role: "alert" });
   const brm = h("div", { cls: "cift", st: "margin-top:8px" }, ["$", "₺"].map(x => h("button", { cls: "kcp" + (D.birim === x ? " on" : ""), on: () => { D.birim = x; kaydet(); ciz(); ayarlar(); } }, x === "$" ? "Dolar" : "Lira")));
-  pencere(h("h1", {}, "Ayarlar"), sol("Gösterilen para birimi"), brm,
+  const bcm = h("div", { cls: "cift", st: "margin:8px 0" }, [["hisse", "Hisse hisse"], ["endeks", "Endeks olarak"]].map(([x, t]) => h("button", { cls: "kcp" + ((c.bicim || "hisse") === x ? " on" : ""), on: () => { c.bicim = x; kaydet(); ciz(); ayarlar(); } }, t)));
+  pencere(h("h1", {}, "Ayarlar"), sol("Gösterilen para birimi"), brm, h("p", { cls: "sol", st: "margin-top:14px" }, "NASDAQ ve BIST payı nasıl alınsın?"), bcm, sol("Hisse hisse almak tek endeksten daha risklidir. Küçük tutarlarda komisyon yememesi için endeks alınır."),
     h("div", { cls: "cift" }, h("label", {}, "ABD işlem komisyonu ($)", a), h("label", {}, "BIST işlem komisyonu ($)", b)), sol("Midas uygulamasındaki güncel komisyonları yaz. 1,50 $ internetteki bir kaynaktan alındı, BIST için 0 varsayıldı."), hat,
     btn("Kaydet", () => { const x = sayiOku(a.value), y = sayiOku(b.value); if (!(x >= 0 && y >= 0)) return hat.textContent = "Geçerli bir sayı yaz."; c.komAbd = x; c.komBist = y; degisti(); kapat(); }),
     btn("Yedek kodu kopyala", async e => { const k = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(c)))); try { await navigator.clipboard.writeText(k); e.target.textContent = "Kopyalandı"; } catch (_) { pencere(h("h1", {}, "Yedek kod"), sol("Hepsini seçip kopyala."), h("textarea", { readonly: true }, k), btn("Kapat", kapat, "iki")); } }, "iki"),
@@ -154,10 +155,18 @@ const izler = () => V.zaman + elimde().map(a => a.k).join();
 
 const hisSat = (o, alt) => h("button", { cls: "sat", on: () => varlik("N:" + o.kod) }, logo("N:" + o.kod), h("span", { cls: "o" }, h("p", { cls: "kal" }, o.ad), sol(o.kod + " · " + o.alan), h("p", { cls: "sol", st: "white-space:normal" }, alt), o.haber && h("p", { cls: "sol", st: "white-space:normal" }, "Haber: " + o.haber)), et(o.karar));
 
+// Yapılacaklar: önce satışlar, sonra paylara göre gruplanmış alışlar
+function emirListe(c, V0, e) {
+  const sr = a => h("div", { cls: "sat" }, logo(a.k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(a.k)), h("p", { cls: "sol", st: "white-space:normal" }, para(a.d) + " · portföyün %" + say(a.d / V0 * 100, 1)), a.n && h("p", { cls: "sol", st: "white-space:normal" }, a.n)), et(a.y));
+  const bas = (t, l) => l.length ? [h("p", { cls: "str sol", st: "margin-top:14px" }, h("span", {}, t), h("span", {}, para(l.reduce((q, a) => q + a.d, 0)))), l.map(sr)] : [];
+  const al = e.filter(a => a.y === "AL"), kom = e.reduce((t, a) => t + C.komisyon(c, a.k), 0);
+  return [bas("Önce sat", e.filter(a => a.y === "SAT")), C.TEMEL.map(k => bas(AD[k] + " payı", al.filter(a => C.kova(a.k) === k))), h("p", { cls: "str sol", st: "margin-top:12px" }, h("span", {}, "Toplam komisyon"), h("span", {}, kom ? para(kom) : "yok"))].flat(4);
+}
+
 // ---- sayfalar ----
 const S = {
   ev() {
-    const c = cz(), d = C.deger(F, c), e = C.emirler(F, c, V.dagilim.hedef), w = V.dagilim.hedef, buyuk = h("p", { cls: "dev" }, para(d)), alt = h("p", { cls: "kal" });
+    const c = cz(), d = C.deger(F, c), e = C.emirler(F, c, V.dagilim.hedef, V), w = V.dagilim.hedef, buyuk = h("p", { cls: "dev" }, para(d)), alt = h("p", { cls: "kal" });
     const iz = D.aralik ? c.iz.filter(z => (Date.parse(F.gunler.at(-1)) - Date.parse(z[0])) / 864e5 <= D.aralik) : c.iz, ilk = iz.length > 1 && iz.length < c.iz.length ? iz[0][1] : c.baslangic, far = d - ilk;
     const altYaz = z => { if (z) { buyuk.textContent = para(z[1]); alt.className = "sol"; alt.textContent = tarih(z[0]); } else { buyuk.textContent = para(d); alt.className = "kal " + rk(Math.abs(far) < .005 ? 0 : far); alt.textContent = pr(far) + " (" + yz(far / ilk, 2) + ")"; } }; altYaz();
     const say2 = elimde();
@@ -165,7 +174,7 @@ const S = {
       c.iz.length > 1 ? grafik([...(iz.length > 1 ? iz : c.iz.slice(-2))], 110, altYaz) : h("p", { cls: "sol", st: "margin:14px 0" }, "Grafik yarınki veriyle başlayacak."),
       c.iz.length > 1 && h("div", { cls: "arl" }, [[7, "1H"], [30, "1A"], [91, "3A"], [365, "1Y"], [0, "Tümü"]].map(([g, t]) => h("button", { cls: D.aralik === g ? "on" : "", on: () => { D.aralik = g; kaydet(); ciz(); } }, t))),
       say2.map(a => krt(str(kal(a.ad + " " + yz(a.gun)), et(a.gun > 0 ? "YARISINI SAT" : "DİKKAT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Uyarılar sayfasında ayrıntısı var."))),
-      e.length ? krt(str(kal("Bugün yapman gereken"), sol(tarih(V.zaman))), e.map(a => h("div", { cls: "sat" }, logo(a.k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(a.k)), sol(para(a.d) + (C.komisyon(c, a.k) ? ", komisyon " + para(C.komisyon(c, a.k)) : ""))), et(a.y))), btn("Hepsini sanal olarak uygula", () => { const x = C.uygula(F, c, e); degisti(); if (x) pencere(h("h1", {}, "Tamamlanamadı"), sol(x), btn("Kapat", kapat)); }))
+      e.length ? krt(str(kal("Bugün yapman gereken"), sol(tarih(V.zaman))), emirListe(c, d, e), btn("Hepsini sanal olarak uygula", () => { const x = C.uygula(F, c, e); degisti(); if (x) pencere(h("h1", {}, "Tamamlanamadı"), sol(x), btn("Kapat", kapat)); }))
         : krt(str(kal("Bugün işlem yok"), et("TUT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Cüzdanın önerilen dağılıma yakın.")),
       krt(str(kal("Paranı şöyle böl"), sol("Öneri")), h("div", { cls: "bol" }, Object.entries(w).filter(a => a[1]).map(([k, v]) => h("i", { st: `flex:${v};background:${RENK[k]}` }))), sol(Object.entries(w).filter(a => a[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => AD[k] + " %" + v).join(" · ")), !w.BTC && h("p", { cls: "sol", st: "margin-top:6px" }, "Bitcoin AL verirse fondan %5 oraya geçer.")),
       h("h2", {}, "Varlıklarım"), h("div", {}, Object.entries(c.v).map(([k, x]) => [k, C.deger1(F, k, x), x]).sort((a, b) => b[1] - a[1]).map(([k, y, x]) => h("button", { cls: "sat", on: () => varlik(k) }, logo(k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(k)), sol("Portföyün %" + say(y / d * 100, 0))), h("span", { cls: "u" }, h("p", { cls: "kal" }, para(y)), h("p", { cls: rk(Math.round((y / x.m - 1) * 1000)), st: "font-size:13px" }, yz(y / x.m - 1)))))),
@@ -185,8 +194,8 @@ const S = {
       krt(kal("Yeni Palantir adayları"), h("p", { cls: "sol", st: "margin-top:4px" }, `Uygulama her gün tarar: satışı ve kârı yılda %25'ten hızlı büyüyenler ile SpaceX, Arm gibi yeni şirketler. Bugün ${V.tarama} hisseden NASDAQ'ı geçenler:`), V.yildiz.length ? V.yildiz.map(o => hisSat(o, `3 ayda NASDAQ'tan %${say(o.fark3 * 100, 0)} iyi, zirveden ${yz(o.zirve, 0)}`)) : sol("Bugün bu koşula uyan yok."), h("p", { cls: "sol", st: "margin-top:8px" }, "Geçmiş denemede bu kural 3 aylık dönemlerin ancak yarısında işe yaradı; kazancı birkaç büyük yıldız getirdi. Tek hisseye yüklenme.")),
       krt(str(kal("Yenilikçi küçük şirketler"), et("YÜKSEK RİSK", "r")), h("p", { cls: "sol", st: "margin-top:4px" }, "Rigetti gibi kuantum, çip, uzay, nükleer ve robot şirketleri; her gün yeni adlar da taranır."), V.yenilik.map(o => hisSat(o, `3 ay ${yz(o.ay3, 0)}, zirveden ${yz(o.zirve, 0)}, günde %${say(o.oynak * 100, 0)} oynar`)), h("p", { cls: "sol", st: "margin-top:8px" }, "Toplamı portföyün %2'sini geçmesin. Bu liste geçmişte denenmedi; paranın tamamı gidebilir.")),
       krt(str(kal("BIST 100"), et("Hedef %" + W.XU, b.yukseliyor ? "g" : "")), h("p", { st: "margin-top:8px" }, `Dolar bazında 5 yıllık ortalamasının %${say(Math.abs(b.ort5_fark * 100), 0)} ${b.ort5_fark < 0 ? "altında" : "üstünde"}, zirvesinden ${yz(b.zirve_usd, 0)} (lira bazında ${yz(b.zirve_tl, 0)}).`),
-        h("p", { cls: "kal", st: "margin-top:10px" }, b.yukseliyor ? "Hızlı yükselebilecek hisseler" : "Endeks yükselişte değil, şimdi hisse alma"), !b.yukseliyor && sol("Yükseliş başlarsa ilk adaylar:"),
-        V.oneriler.map(o => h("button", { cls: "sat", on: () => varlik("B:" + o.kod) }, logo("B:" + o.kod), h("span", { cls: "o" }, h("p", { cls: "kal" }, o.ad), sol("11 ay " + yz(o.yil, 0) + ", son ay " + yz(o.ay, 0))), et(b.yukseliyor ? "AL" : "BEKLE"))), sol("Liste, 12 aydır en güçlü yükselen hisselerden oluşur. Geçmiş denemede “çok düşmüş hisseyi al” kuralı daha kötü sonuç verdi.")),
+        h("p", { cls: "kal", st: "margin-top:10px" }, b.yukseliyor ? "Hızlı yükselebilecek hisseler" : "Endeks yükselişte değil, %" + W.XU + " payı aşma"), !b.yukseliyor && sol("Bu payla alınacak hisseler:"),
+        V.oneriler.map(o => h("button", { cls: "sat", on: () => varlik("B:" + o.kod) }, logo("B:" + o.kod), h("span", { cls: "o" }, h("p", { cls: "kal" }, o.ad), sol("11 ay " + yz(o.yil, 0) + ", son ay " + yz(o.ay, 0))), et("AL"))), sol("Liste, 12 aydır en güçlü yükselen hisselerden oluşur. Geçmiş denemede “çok düşmüş hisseyi al” kuralı daha kötü sonuç verdi.")),
       V.cimento.length > 0 && krt(str(kal("Büyük deprem oldu"), et("DİKKAT")), sol(V.deprem.map(d => d.buyukluk + " büyüklüğünde, " + d.yer).join("; ") + ". İzlenecek çimento hisseleri: " + V.cimento.join(", ") + ". 2023'te ilk hafta ortalama %33 yükselip üç ayda çoğunu geri verdiler.")),
       krp("BTC", "Bitcoin", V.btc), krp("ETH", "Ethereum", V.eth),
       krt(str(kal("Altın"), et("Hedef %" + W.GOLD, V.altin.guclu ? "g" : "")), h("p", { st: "margin-top:8px" }, `Ons ${say(V.altin.fiyat, 0)} $, zirvesinden ${yz(V.altin.zirve, 0)}. 10 aylık ortalamasının ${V.altin.guclu ? "üstünde, payı artırıldı." : "altında. Üstüne çıkarsa payı %10 artar."}`)),
