@@ -2,7 +2,7 @@
 import sys, os, json, datetime as dt, urllib.request, pathlib
 import numpy as np, pandas as pd
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-import veri, model, kurallar, haber
+import veri, model, kurallar, haber, olaylar
 from semboller import BIST, NDX, CIMENTO, TEKNO, CIP, YENILIK, KAT2, BUYUK, KUANTUM
 
 KLASOR = pathlib.Path(__file__).parent
@@ -152,7 +152,8 @@ def main(cikti):
         yeni.append({"baslik": "Büyük deprem: çimento hisselerine bak", "etiket": "DİKKAT", "metin": "2023 depreminden sonraki hafta çimento hisseleri ortalama %33 yükseldi, üç ayda çoğunu geri verdi."})
     uy = ([{**u, "zaman": simdi} for u in yeni] + uy)[:30]
 
-    cik = {"surum": 1, "zaman": simdi, "gun": {"NDX": gun, "XU": xu.index[-1].strftime("%Y-%m-%d")},
+    bil = olaylar.bilanco(onceki.get("bilanco"), set(N) | set(Y) | set(olaylar.DEVLER))
+    cik = {"surum": 1, "olaylar": olaylar.takvim(), "bilanco": bil, "devler": olaylar.DEVLER, "zaman": simdi, "gun": {"NDX": gun, "XU": xu.index[-1].strftime("%Y-%m-%d")},
            "tahmin": {"p": p, "haber_oncesi": ham, "sinav": sinav, "canli": puanla(kayit, ndx)},
            "ndx": {"fiyat": float(ndx.iloc[-1]), "zirve": nz, "ort200": float(ndx.iloc[-1] / ndx.tail(200).mean() - 1), "faiz10": float(tnx.iloc[-1]), "vix": float(vix.iloc[-1])},
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},

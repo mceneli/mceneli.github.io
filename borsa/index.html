@@ -310,6 +310,33 @@ function emirListe(c, V0, e) {
   return [bas("Önce sat", e.filter(a => a.y === "SAT")), C.TEMEL.map(k => bas(AD[k] + " payı", al.filter(a => C.kova(a.k) === k))), h("p", { cls: "str sol", st: "margin-top:12px" }, h("span", {}, "Toplam komisyon"), h("span", {}, kom ? para(kom) : "yok"))].flat(4);
 }
 
+// ---- yaklaşan önemli olaylar ----
+const OLAY = { // ad, kısa ad, etkilediği varlıklar, ne olur
+  fed: ["Fed faiz kararı", "Fed kararı", ["NDX", "GOLD", "BTC"], "Faiz beklenenden yüksek çıkarsa ya da başkan sert konuşursa NASDAQ, altın ve coinler genelde düşer, tersi olursa yükselir."],
+  tufe_abd: ["ABD enflasyonu", "ABD enflasyonu", ["NDX", "GOLD", "BTC"], "Beklenenden yüksek gelirse faiz korkusu artar, NASDAQ ve Bitcoin genelde düşer."],
+  istihdam: ["ABD istihdam verisi", "ABD istihdam verisi", ["NDX", "GOLD", "BTC"], "Çok güçlü gelirse faiz inmez diye, çok zayıf gelirse durgunluk korkusuyla düşüş olabilir."],
+  tcmb: ["Merkez Bankası faiz kararı", "Merkez Bankası kararı", ["XU", "FON"], "Faiz beklenenden çok inerse BIST genelde sevinir, para piyasası fonunun getirisi azalır."],
+  tufe_tr: ["Türkiye enflasyonu", "Türkiye enflasyonu", ["XU", "FON"], "Beklenenden yüksek gelirse faiz indirimi zorlaşır, BIST için genelde olumsuzdur."]
+};
+const trGun = t => new Date(t).toLocaleDateString("sv", { timeZone: "Europe/Istanbul" }), gunFark = g => Math.round((Date.parse(g) - Date.parse(trGun(Date.now()))) / 864e5);
+const olayGun = g => { const f = gunFark(g); return f === 0 ? "Bugün" : f === 1 ? "Yarın" : new Date(g + "T12:00Z").toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "UTC" }); };
+function olayListe() { // bilançolar: dev şirketler ve eldeki hisseler, aynı gün olanlar tek satırda
+  const o = (V.olaylar || []).filter(a => OLAY[a.tur] && Date.parse(a.t) > Date.now()).map(a => ({ g: trGun(a.t), s: new Date(a.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }), ad: OLAY[a.tur][0], kisa: OLAY[a.tur][1], et: OLAY[a.tur][2], ne: OLAY[a.tur][3], tah: a.tahmini })), B = {};
+  for (const [k, [g, tah]] of Object.entries(V.bilanco || {})) { const el = !!cz().v["N:" + k]; if (gunFark(g) >= 0 && (el || V.devler.includes(k))) { const x = B[g + tah] = B[g + tah] || { g, s: "", l: [], tah, el: [], et: ["NDX"] }; x.l.push(F.adlar["N:" + k] || k); if (el) x.el.push(F.adlar["N:" + k] || k); } }
+  return [...o, ...Object.values(B).map(x => ({ ...x, ad: x.l.join(", ") + " bilançosu", kisa: "bilanço", ne: "Beklentinin altında kalırsa hisse bir günde sert düşebilir." + (x.el.length ? " Elinde var: " + x.el.join(", ") + "." : "") }))].sort((a, b) => (a.g + (a.s || "23")).localeCompare(b.g + (b.s || "23")));
+}
+function olayKart() {
+  const l = olayListe(), a = l[0]; if (!a) return null;
+  const zaman = a => olayGun(a.g) + (a.s ? " " + a.s.replace(":", ".") : "") + (a.tah ? " (tahmini)" : ""), et2 = a => a.et.map(k => k === "BTC" ? "coinler" : k === "FON" ? "fon" : AD[k].replace(" 100", "")).join(", ").replace("Altın", "altın");
+  return krt(sol("Yaklaşan önemli gün"), h("p", { cls: "kal", st: "margin-top:4px" }, a.ad), sol(zaman(a) + " · Etkiler: " + et2(a)),
+    ayr("Ne olabilir, sırada ne var?", h("p", { cls: "sol", st: "margin-top:8px" }, a.ne + " Önemli olan rakamın kendisi değil, beklentiden farkıdır."), l.slice(1, 8).map(b => h("div", { cls: "sat" }, h("span", { cls: "o" }, h("p", { cls: "kal", st: "white-space:normal" }, b.ad), h("p", { cls: "sol", st: "white-space:normal" }, zaman(b) + " · " + et2(b)))))));
+}
+function olayBekle(e) { // bugün ya da yarın büyük bir açıklama varsa, ondan etkilenecek alımlar için tek cümle
+  const a = olayListe().find(a => a.s && gunFark(a.g) <= 1 && e.some(x => x.y === "AL" && C.kova(x.k) !== "FON" && a.et.includes(C.kova(x.k)))); if (!a) return null;
+  const v = [...new Set(e.filter(x => x.y === "AL" && C.kova(x.k) !== "FON" && a.et.includes(C.kova(x.k))).map(x => C.kova(x.k)))].map(k => AD[k].replace(" 100", "")).join(", ").replace("Altın", "altın").replace(/, ([^,]*)$/, " ve $1").replace(/^altın/, "Altın");
+  return h("p", { cls: "sa", st: "margin-top:12px" }, `${olayGun(a.g)} saat ${a.s.replace(":", ".")}: ${a.kisa}. ${v} alımı için açıklamayı bekle.`);
+}
+
 // ---- sayfalar ----
 const S = {
   ev() {
@@ -322,8 +349,9 @@ const S = {
       c.iz.length > 1 && h("div", { cls: "arl" }, [[7, "1H"], [30, "1A"], [91, "3A"], [365, "1Y"], [0, "Tümü"]].map(([g, t]) => h("button", { cls: D.aralik === g ? "on" : "", on: () => { D.aralik = g; kaydet(); ciz(); } }, t))),
       c.bildir.length > 0 && krt(kal("Emirlerinden haber var"), c.bildir.map(b => h("p", { cls: "sol", st: "margin-top:6px" }, bildirYaz(b))), btn("Tamam", () => { c.bildir = []; kaydet(); ciz(); }, "iki")),
       say2.map(a => krt(str(kal(a.ad + " " + yz(a.gun)), et(a.gun > 0 ? "YARISINI SAT" : "DİKKAT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Uyarılar sayfasında ayrıntısı var."))),
-      e.length ? krt(kal("Bugün yapman gereken"), emirOzet(c, e), ayr("Hisseleri tek tek gör", ...emirListe(c, d, e)), btn("Hepsini sanal olarak uygula", () => { const x = C.uygula(F, c, e); degisti(); if (x) pencere(h("h1", {}, "Tamamlanamadı"), sol(x), btn("Kapat", kapat)); }))
+      e.length ? krt(kal("Bugün yapman gereken"), emirOzet(c, e), olayBekle(e), ayr("Hisseleri tek tek gör", ...emirListe(c, d, e)), btn("Hepsini sanal olarak uygula", () => { const x = C.uygula(F, c, e); degisti(); if (x) pencere(h("h1", {}, "Tamamlanamadı"), sol(x), btn("Kapat", kapat)); }))
         : krt(str(h("div", {}, kal("Bugün işlem yok"), sol("Portföyün önerilen dağılımda.")), et("TUT"))),
+      olayKart(),
       h("h2", {}, "Varlıklarım"), h("div", {}, Object.entries(c.v).map(([k, x]) => [k, C.deger1(F, k, x), x]).sort((a, b) => b[1] - a[1]).map(([k, y, x]) => h("button", { cls: "sat", on: () => varlik(k) }, logo(k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(k)), sol("Portföyün %" + say(y / d * 100, 0))), h("span", { cls: "u" }, h("p", { cls: "kal" }, para(y)), h("p", { cls: rk(Math.round((y / x.m - 1) * 1000)), st: "font-size:13px" }, yz(y / x.m - 1)))))),
       h("div", { cls: "sat" }, h("span", { cls: "log", st: "background:#d5d8de" }, D.birim), h("span", { cls: "o" }, h("p", { cls: "kal" }, "Nakit")), h("span", { cls: "u kal" }, para(c.nakit))), C.bagli(c) > 0 && h("div", { cls: "sat" }, h("span", { cls: "log", st: "background:#d5d8de" }, "⏳"), h("span", { cls: "o" }, h("p", { cls: "kal" }, "Emirlere ayrılan")), h("span", { cls: "u kal" }, para(C.bagli(c)))), h("div", { cls: "cift" }, btn("Varlık al", ara, "iki"), btn("Para ekle", paraPencere, "iki")),
       c.emir.length > 0 && h("h2", { id: "emirler", st: "scroll-margin-top:12px" }, "Bekleyen emirler"), c.emir.map(e => emirSat(e)),
