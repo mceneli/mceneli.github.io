@@ -99,6 +99,9 @@ def main(cikti):
     # Satılan hissenin yerine sıradaki aday
     var = {a["kod"] for a in s1 + s2 + s3}
     yedek = {"NDX": ["N:" + a["kod"] for a in sec(yildiz + guclu, 20, var)], "XU": ["B:" + a["kod"] for a in oneri_genis[5:]]}
+    kal, _ = kurallar.kaldirac(ndx)
+    if kal["acik"] and "NDX" in kat2:  # NASDAQ payının yarısı 2x endeks, yarısı düz hisseler
+        sepet["NDX"] = [{"k": kat2["NDX"], "w": 0.5, "n": "2x: trend yukarı, piyasa sakin"}] + [{**a, "w": round(a["w"] / 2, 4)} for a in sepet["NDX"]]
     uzak = {a["kod"] for a in guclu + yenilik + yildiz if a["karar"] == "UZAK DUR"}
     genis = kurallar.dusmus_gucluler(N[[k for k in N if k in TEKNO]], 15) + kurallar.yildizlar(T, ndx, 15) + kurallar.yenilikciler(Y[[k for k in Y if k in YENILIK or kesif.get(k, 0) <= 8e9]], 15)
     kalir = ["N:" + k for k in sorted({a["kod"] for a in genis} - uzak)] + ["B:" + a["kod"] for a in oneri_genis]
@@ -133,6 +136,8 @@ def main(cikti):
     if onceki.get("bist") and onceki["bist"]["yukseliyor"] != bd["yukseliyor"]:
         yeni.append({"baslik": "BIST yükselişe geçti" if bd["yukseliyor"] else "BIST yükselişi bitti", "etiket": "HİSSELERE BAK" if bd["yukseliyor"] else "DİKKAT",
                      "metin": "Hızlı yükselebilecek hisseler Tahmin sayfasında." if bd["yukseliyor"] else "Hisse önerileri durdu."})
+    if "kaldirac" in onceki and onceki["kaldirac"]["acik"] != kal["acik"]:
+        yeni.append({"baslik": "NASDAQ'ta 2x'e geç" if kal["acik"] else "NASDAQ'ta 2x'ten çık", "etiket": "AL" if kal["acik"] else "SAT", "metin": kal["neden"]})
     if dep and not onceki.get("deprem"):
         yeni.append({"baslik": "Büyük deprem: çimento hisselerine bak", "etiket": "DİKKAT", "metin": "2023 depreminden sonraki hafta çimento hisseleri ortalama %33 yükseldi, üç ayda çoğunu geri verdi."})
     uy = ([{**u, "zaman": simdi} for u in yeni] + uy)[:30]
@@ -143,7 +148,7 @@ def main(cikti):
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},
            "btc": btc, "eth": eth, "fon": {"faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
-           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "kat2": kat2, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
+           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "kat2": kat2, "kaldirac": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
            "deprem": dep, "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
            "haber": {"durum": gdurum, "ozet": (yorum or {}).get("ozet", ""), "model": (yorum or {}).get("model"), "genel": (yorum or {}).get("genel"),
                      "liste": yorum["haberler"] if yorum else [{**b, "ozet": "", "etki": None} for b in bas if b["konu"]][::3][:12]}}

@@ -38,6 +38,21 @@ def bist_durumu(xu, kur):
     return {"usd": float(usd.iloc[-1]), "ort5_fark": float(usd.iloc[-1] / ort5 - 1), "zirve_usd": zirveden(usd),
             "zirve_tl": zirveden(xu), "ucuz": bool(usd.iloc[-1] < ort5), "yukseliyor": ay_ort_ustunde(xu)}
 
+def kaldirac(ndx):
+    """NASDAQ 100'de 2x mi düz mü? Yükselen trend (200 gün, %2 bant) VE sakin piyasa (21 günlük oynaklık 25 altına inince açılır, 30 üstünde kapanır)."""
+    ort = ndx.rolling(200).mean(); oy = ndx.pct_change().rolling(21).std() * 252 ** .5 * 100
+    trend = sakin = False; cik = []
+    for f, o, v in zip(ndx, ort, oy):
+        if o == o: trend = True if f > o * 1.02 else False if f < o * .98 else trend
+        if v == v: sakin = True if v < 25 else False if v > 30 else sakin
+        cik.append(trend and sakin)
+    d = {"acik": bool(cik[-1]), "trend": bool(trend), "sakin": bool(sakin), "fark": round(float(ndx.iloc[-1] / ort.iloc[-1] - 1), 4), "oynak": round(float(oy.iloc[-1]), 1)}
+    if d["acik"]: d["neden"] = "NASDAQ 200 günlük ortalamasının üstünde ve piyasa sakin."
+    elif not trend and not sakin: d["neden"] = "NASDAQ yükseliş trendinde değil ve piyasa çok dalgalı."
+    elif not trend: d["neden"] = "NASDAQ yükseliş trendinde değil."
+    else: d["neden"] = "Trend yukarı ama piyasa çok dalgalı."
+    return d, pd.Series(cik, ndx.index)
+
 def dagilim(temel, ndx_zirve, altin_guclu, bist, btc, eth_yok=None, faiz=36., enflasyon=31., savas=False, secim=False):
     """Hedef yüzdeler ve her değişikliğin nedeni. Değişiklikler para piyasası fonundan karşılanır."""
     w = dict(temel); n = []
