@@ -290,7 +290,14 @@ function git(s) { sayfa = s; ciz(); scrollTo(0, 0); }
 // ---- gün içi fiyatlar: 10 dakikada bir yenilenen ayrı dosya, kripto doğrudan Binance ----
 let P = null, canliYol = null; // P.f: {varlik: [fiyat, önceki kapanış, dakika]} kendi para biriminde
 const tlMi = k => k === "XU" || k.startsWith("B:"), kripto = k => k === "BTC" || k === "ETH";
-const getir = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw Error(r.status); return r; };
+// GitHub yoğunlukta 429 verebiliyor; o zaman aynı dosya jsDelivr'den alınır.
+const getir = async (u, o) => {
+  let r; try { r = await fetch(u, o); } catch (e) { }
+  if (r && r.ok) return r;
+  if (!u.startsWith(CANLI)) throw Error(r ? r.status : "ağ");
+  const [dal, ...yol] = u.slice(CANLI.length).split("?")[0].replace("refs/heads/", "").split("/"); r = await fetch("https://cdn.jsdelivr.net/gh/mceneli/mceneli.github.io@" + dal + "/" + yol.join("/"), o);
+  if (!r.ok) throw Error(r.status); return r;
+};
 async function canliYukle() {
   try {
     if (YEREL) canliYol = "veri/canli/";
@@ -313,7 +320,7 @@ function canliIsle() { // gün içi fiyatları dolar fiyatına çevir
 }
 async function yenile() { if (document.visibilityState !== "visible" || !F) return; await canliYukle(); for (const c of D.sira) { C.guncelle(F, c); C.izle(F, c); } kaydet(); if (!dl.open && cz()) { const y = scrollY; ciz(); scrollTo(0, y); } }
 async function yukle() {
-  const al = async a => { const r = await fetch(KAYNAK + a + "?t=" + Math.floor(Date.now() / 6e5)); if (!r.ok) throw Error(r.status); return r.json(); };
+  const al = async a => { return (await getir(KAYNAK + a + "?t=" + Math.floor(Date.now() / 6e5))).json(); };
   [V, F] = await Promise.all([al("veri.json"), al("fiyat.json")]);
 }
 (async () => {
