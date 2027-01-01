@@ -47,6 +47,7 @@ Piyasa için en önemli en fazla 8 başlığı seç (aynı olayı bir kez al) ve
 "genel":{"NDX":0,"XU":0,"GOLD":0,"BTC":0},"yeni_buyuk_savas":false,"hisseler":{"<KOD>":{"bozulma":false,"neden":"<sade Türkçe, en fazla 90 karakter>"}},"gun_ozeti":"<sade Türkçe en fazla 2 cümle>"}
 Etki -2 (çok olumsuz) ile 2 (çok olumlu) arası tam sayıdır; NDX=NASDAQ 100, XU=BIST 100, GOLD=altın. Emin değilsen 0 ver.
 yeni_buyuk_savas yalnız son 36 saatte devletler arasında YENİ bir savaş başladıysa true olur; süren savaşlar sayılmaz.
+Bütün metinlerde doğru Türkçe yazım ve ç, ğ, ı, ö, ş, ü harflerini kullan; başlığı kelimesi kelimesine çevirme, anlamını herkesin anlayacağı gibi yaz.
 hisseler: HİSSE başlıkları verilen her kod için; "neden" son haberlerin özüdür. bozulma yalnız başlıklar şirketin işinin kötüleştiğini
 (satış düşüşü, beklenti kırpma, dava, hisse sulandırma, hile iddiası) açıkça söylüyorsa true olur; yalnız fiyat düşüşü bozulma değildir.
 Başlıkta olmayan bilgi ekleme.
