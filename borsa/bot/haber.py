@@ -1,5 +1,5 @@
 """Haber başlıkları (Google News RSS) ve ücretsiz Gemini ile yorumlama. Gemini'ye yalnız herkese açık başlıklar gider."""
-import json, os, urllib.request, urllib.parse, email.utils, datetime as dt
+import json, os, time, urllib.request, urllib.parse, email.utils, datetime as dt
 import xml.etree.ElementTree as ET
 from veri import indir
 
@@ -8,7 +8,7 @@ ARAMA = [("Fed", "Federal Reserve interest rates", "en"), ("Trump", "Trump tarif
          ("Altın", "gold price", "en"), ("Savaş", "war attack OR invasion OR ceasefire", "en"),
          ("Bitcoin", "bitcoin price", "en"), ("TCMB", "Merkez Bankası faiz enflasyon", "tr"),
          ("BIST", "Borsa İstanbul BIST 100", "tr"), ("Seçim", "erken seçim tarihi", "tr")]
-MODELLER = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+MODELLER = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite"]
 VARLIK = ["NDX", "XU", "GOLD", "BTC"]
 
 def basliklar(saat=36, adet=6):
@@ -77,17 +77,23 @@ def yorumla(bas, hisse=None):
     anahtar = os.environ.get("GEMINI_API_KEY", "").strip()
     if not anahtar: return None, "anahtar yok"
     if not bas: return None, "haber yok"
-    govde = json.dumps({"contents": [{"parts": [{"text": ISTEM + "\n".join(f"{i}. [{b['konu']}] {b['baslik']}" for i, b in enumerate(bas))
-                        + "\n\nHİSSE başlıkları:\n" + "\n".join(f"{k}: " + " | ".join(v) for k, v in hisse.items())}]}],
-                        "generationConfig": {"responseMimeType": "application/json"}}).encode()
-    durum = ""
-    for m in MODELLER:
-        try:
-            r = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", govde,
-                                       {"Content-Type": "application/json", "x-goog-api-key": anahtar})
-            with urllib.request.urlopen(r, timeout=120) as y: c = json.loads(y.read())
-            metin = "".join(p.get("text", "") for p in c["candidates"][0]["content"]["parts"] if not p.get("thought"))
-            return {**coz(metin, bas, hisse), "model": m}, "tamam"
-        except Exception as e:
-            durum = f"{m}: {type(e).__name__} {getattr(e, 'code', '')}"; print("Gemini hatası:", durum)
+    istem = (ISTEM + "\n".join(f"{i}. [{b['konu']}] {b['baslik']}" for i, b in enumerate(bas))
+             + "\n\nHİSSE başlıkları:\n" + "\n".join(f"{k}: " + " | ".join(v) for k, v in hisse.items()))
+    durum, bitis = "", time.time() + 420  # ücretsiz katman yoğunken 503 verebiliyor: modelleri sırayla, aralıklı dene
+    for tur in range(4):
+        for m in MODELLER:
+            if time.time() > bitis: return None, durum
+            ayar = {"responseMimeType": "application/json"}
+            if tur < 2: ayar["thinkingConfig"] = {"thinkingLevel": "low"}
+            try:
+                r = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
+                                           json.dumps({"contents": [{"parts": [{"text": istem}]}], "generationConfig": ayar}).encode(),
+                                           {"Content-Type": "application/json", "x-goog-api-key": anahtar})
+                with urllib.request.urlopen(r, timeout=90) as y: c = json.loads(y.read())
+                metin = "".join(p.get("text", "") for p in c["candidates"][0]["content"]["parts"] if not p.get("thought"))
+                return {**coz(metin, bas, hisse), "model": m}, "tamam"
+            except Exception as e:
+                kod = getattr(e, "code", ""); durum = f"{m}: {type(e).__name__} {kod}"; print("Gemini hatası:", durum, flush=True)
+                if kod in (401, 403): return None, durum
+        time.sleep(20 * (tur + 1))
     return None, durum
