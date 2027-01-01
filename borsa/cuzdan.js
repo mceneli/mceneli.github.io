@@ -15,7 +15,7 @@
     if (p == null) return "Bu varlığın fiyatı yok.";
     if (!(tutar > kom)) return "Tutar komisyondan büyük olmalı.";
     if (tutar > c.nakit + 0.005) return "Cüzdanda bu kadar nakit yok.";
-    const net = tutar - kom, h = c.v[k] || { u: 0, b: 0, m: 0 }, gun = F.gunler[F.gunler.length - 1];
+    const net = tutar - kom, gun = F.gunler[F.gunler.length - 1], h = c.v[k] || { u: 0, b: 0, m: 0, ilk: gun };
     h.u += net * x / p; h.b += net * (x - 1); h.m += tutar; h.rg = gun; h.rp = p;
     c.v[k] = h; c.nakit = Math.max(0, c.nakit - tutar);
     c.islem.unshift({ t: gun, k, y: "AL", d: tutar }); return null;
@@ -27,6 +27,15 @@
     c.nakit += net; h.u *= 1 - oran; h.b *= 1 - oran; h.m *= 1 - oran;
     if (oran > 0.999) delete c.v[k];
     c.islem.unshift({ t: F.gunler[F.gunler.length - 1], k, y: "SAT", d: net, kar }); return null;
+  }
+  // Nakit yetmezse eksik, aynı gruptaki endeksten, sonra fondan karşılanır.
+  const kaynaklar = (c, k) => [kova(k), "FON"].filter((a, i, l) => a !== k && a !== "BTC" && c.v[a] && l.indexOf(a) === i);
+  const alinabilir = (F, c, k) => c.nakit + kaynaklar(c, k).reduce((t, a) => t + Math.max(0, deger1(F, a, c.v[a]) - komisyon(c, a)), 0);
+  function alKaynakli(F, c, k, tutar) {
+    if (!(tutar > komisyon(c, k))) return "Tutar komisyondan büyük olmalı.";
+    if (tutar > alinabilir(F, c, k) + 0.005) return "Cüzdanda bu kadar para yok.";
+    for (const a of kaynaklar(c, k)) { const ek = tutar - c.nakit; if (ek <= 0.005) break; sat(F, c, a, Math.min(1, (ek + komisyon(c, a)) / deger1(F, a, c.v[a]))); }
+    return al(F, c, k, Math.min(tutar, c.nakit));
   }
   // Açılışta: bölünme/bedelsiz düzeltmesi, kaldıraçlı pozisyonun sıfırlanması, günlük değer izi.
   function guncelle(F, c) {
@@ -80,5 +89,5 @@
     for (const a of liste) { const h = a.y === "SAT" ? sat(F, c, a.k, a.oran) : al(F, c, a.k, Math.min(a.d, c.nakit)); if (h) return h; }
     return null;
   }
-  g.Cuzdan = { TEMEL, kova, seri, son, komisyon, yeni, deger1, deger, al, sat, guncelle, izle, emirler, uygula };
+  g.Cuzdan = { TEMEL, kova, seri, son, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula };
 })(typeof window === "undefined" ? globalThis : window);

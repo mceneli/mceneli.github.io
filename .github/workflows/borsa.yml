@@ -8,6 +8,7 @@ on:
     paths: ["borsa/bot/**", ".github/workflows/borsa.yml"]
 permissions:
   contents: write
+  actions: write
 concurrency: borsa
 jobs:
   tahmin:
@@ -25,6 +26,10 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: python borsa/bot/calistir.py /tmp/veri
+      - name: Zamanlayıcıyı açık tut (GitHub 60 gün sonra kapatabiliyor)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/borsa.yml/enable" || true
       - name: Veri dalına yaz (tek kayıt tutulur, oyun sayfasına dokunmaz)
         env:
           GH_TOKEN: ${{ github.token }}
