@@ -6,23 +6,37 @@ def macd_histogram(kapanis):
     d = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
     return d - d.ewm(span=9, adjust=False).mean()
 
+DERIN = -0.15  # kırmızı çubuğun fiyata oranı; 2015, 2019 ve 2022 diplerinde -0,21 ile -0,24 arasındaydı
+def macd_durumlari(c, h):
+    """Her ay için AL / TUT / SAT / HAZIRLAN / BEKLE. Alış: derin kırmızı ilk kez kısalınca ya da yeşile dönünce. Satış: yeniden uzayınca ya da kırmızıya dönünce."""
+    cik, icinde, derin = [], False, 0.0
+    for i in range(len(h)):
+        o, o2 = (h[i - 1] if i else 0.0), (h[i - 2] if i > 1 else 0.0)
+        derin = min(derin if o <= 0 else 0.0, h[i] / c[i]) if h[i] <= 0 else 0.0
+        if i < 2: cik.append("BEKLE"); continue
+        if icinde and h[i] <= 0 and (o > 0 or h[i] < o): icinde = False; cik.append("SAT")
+        elif icinde: cik.append("TUT")
+        elif (h[i] > 0 and o <= 0) or (h[i] <= 0 and h[i] > o and derin <= DERIN): icinde = True; cik.append("AL")
+        elif h[i] <= 0 and h[i] > o > o2: cik.append("HAZIRLAN")
+        else: cik.append("BEKLE")
+    return cik
+
 def macd_karari(mumlar):
     """Yalnız TAMAMLANMIŞ aylık mumlarla karar verir; süren ay ayrıca gösterilir."""
     c = np.array([m[1] for m in mumlar]); h = macd_histogram(c).values
     tam = [i for i, m in enumerate(mumlar) if m[2]]
-    i = tam[-1]; son, onceki, once2 = h[i], h[i - 1], h[i - 2]
+    i = tam[-1]; son, onceki = h[i], h[i - 1]; karar = macd_durumlari(c[:i + 1], h[:i + 1])[-1]
     derinlik = 0.0
     if son <= 0 or onceki <= 0:
         j = i if son <= 0 else i - 1
         b = j
         while b > 0 and h[b - 1] <= 0: b -= 1
         derinlik = float((h[b:j + 1] / c[b:j + 1]).min() * 100)
-    if son > 0 and onceki <= 0: karar, neden = "AL", "Aylık MACD kırmızıdan yeşile döndü."
-    elif son > 0: karar, neden = "TUT", "Aylık MACD yeşil."
-    elif onceki > 0: karar, neden = "SAT", "Aylık MACD yeşilden kırmızıya döndü."
-    elif son > onceki > once2: karar, neden = "HAZIRLAN", "Kırmızı çubuklar iki aydır kısalıyor; yeşile dönerse AL."
-    elif son > onceki: karar, neden = "BEKLE", "Kırmızı çubuk ilk kez kısaldı. Tek ay yetmiyor: 2026'da iki kez kısalıp yeniden uzadı."
-    else: karar, neden = "BEKLE", "Kırmızı çubuklar uzuyor, düşüş sürüyor."
+    neden = {"AL": "Aylık MACD kırmızıdan yeşile döndü." if son > 0 else "Kırmızı çubuklar dip seviyesine indi ve kısalmaya başladı.",
+             "TUT": "Aylık MACD yükseliyor." if son > onceki else "Aylık MACD hâlâ yeşil.",
+             "SAT": "Aylık MACD yeşilden kırmızıya döndü." if onceki > 0 else "Kırmızı çubuklar yeniden uzamaya başladı.",
+             "HAZIRLAN": "Kırmızı çubuklar iki aydır kısalıyor ama dip seviyesine inmemişti; yeşile dönerse AL.",
+             "BEKLE": "Kırmızı çubuklar uzuyor, düşüş sürüyor." if son <= onceki and son <= 0 else "Kırmızı çubuk kısaldı ama dip seviyesine inmemişti." if son <= 0 else "Alış anı geçti, yeni dönüşü bekle."}[karar]
     son24 = range(max(0, len(c) - 24), len(c))
     return {"karar": karar, "neden": neden, "derinlik": round(derinlik, 1), "fiyat": float(c[-1]),
             "cubuklar": [{"ay": mumlar[k][0].strftime("%Y-%m"), "h": round(float(h[k]), 1), "tamam": bool(mumlar[k][2])} for k in son24]}
@@ -38,8 +52,9 @@ def bist_durumu(xu, kur):
     return {"usd": float(usd.iloc[-1]), "ort5_fark": float(usd.iloc[-1] / ort5 - 1), "zirve_usd": zirveden(usd),
             "zirve_tl": zirveden(xu), "ucuz": bool(usd.iloc[-1] < ort5), "yukseliyor": ay_ort_ustunde(xu)}
 
-def kaldirac(ndx):
-    """NASDAQ 100'de 2x mi düz mü? Yükselen trend (200 gün, %2 bant) VE sakin piyasa (21 günlük oynaklık 25 altına inince açılır, 30 üstünde kapanır)."""
+INDIRIM = 20  # NASDAQ yükselirken fondan eklenen puan; toplam ABD payı %50'yi geçmez
+def alim_zamani(ndx):
+    """Düşüş durdu mu? Yükselen trend (200 gün, %2 bant) VE sakin piyasa (21 günlük oynaklık 25 altına inince açılır, 30 üstünde kapanır)."""
     ort = ndx.rolling(200).mean(); oy = ndx.pct_change().rolling(21).std() * 252 ** .5 * 100
     trend = sakin = False; cik = []
     for f, o, v in zip(ndx, ort, oy):
@@ -53,16 +68,16 @@ def kaldirac(ndx):
     else: d["neden"] = "Trend yukarı ama piyasa çok dalgalı."
     return d, pd.Series(cik, ndx.index)
 
-def dagilim(temel, ndx_zirve, altin_guclu, bist, btc, eth_yok=None, faiz=36., enflasyon=31., savas=False, secim=False):
+def dagilim(temel, ndx_acik, altin_guclu, bist, btc, eth_yok=None, faiz=36., enflasyon=31., savas=False, secim=False):
     """Hedef yüzdeler ve her değişikliğin nedeni. Değişiklikler para piyasası fonundan karşılanır."""
     w = dict(temel); n = []
     def kaydir(k, puan, neden):
         puan = min(puan, w["FON"]); w[k] += puan; w["FON"] -= puan
         if puan: n.append({"varlik": k, "puan": puan, "neden": neden})
-    if btc in ("AL", "TUT"): kaydir("BTC", 5, "Bitcoin'de aylık MACD yeşil.")
+    if ndx_acik: kaydir("NDX", INDIRIM, "NASDAQ yükselişte ve piyasa sakin; fonda bekleyen para hisseye geçti.")
+    if btc in ("AL", "TUT"): kaydir("BTC", 5, "Aylık MACD alış döneminde.")
     if altin_guclu: kaydir("GOLD", 10, "Altın 10 aylık ortalamasının üstünde.")
     if faiz < enflasyon: kaydir("GOLD", 10, "Faiz enflasyonun altında; fon para kaybettirir.")
-    if ndx_zirve <= -0.20: kaydir("NDX", 10, "NASDAQ zirvesinden %20'den fazla düştü; ucuz.")
     if bist["ucuz"] and bist["yukseliyor"]: kaydir("XU", 5, "BIST dolar bazında ucuz ve yükselişte.")
     if secim: kaydir("XU", 5, "Seçime 1 yıldan az kaldı.")
     if savas: kaydir("GOLD", 5, "Yeni ve büyük bir savaş haberi var.")

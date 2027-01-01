@@ -11,6 +11,12 @@
   const komisyon = (c, k) => abdMi(k) ? c.komAbd : k.startsWith("B:") || k === "XU" ? c.komBist : 0;
   const yeni = (ad, para) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ad, baslangic: para, nakit: para, v: {}, islem: [], iz: [], emir: [], bildir: [], komAbd: 1.5, komBist: 0 });
   const deger1 = (F, k, h) => { const p = son(F, k); return p == null ? h.m : Math.max(0, h.u * p - h.b); };
+  // Sonradan eklenen (ya da çekilen) para kâr sayılmaz.
+  function paraEkle(F, c, d) {
+    if (!isFinite(d) || !d) return "Bir tutar yaz."; if (d < 0 && -d > c.nakit + 0.005) return "Çekmek için cüzdanda bu kadar nakit yok. Önce bir şey sat.";
+    if (c.baslangic + d < 1) return "Bu kadar para çekilemez."; c.nakit = Math.max(0, c.nakit + d); c.baslangic += d; c.giris = (c.giris || []).concat([[bugun(F), d]]); return null;
+  }
+  const girisSonra = (c, gun) => (Array.isArray(c.giris) ? c.giris : []).reduce((t, [g, d]) => t + (g > gun ? d : 0), 0);
   const bagli = c => (c.emir || []).reduce((t, e) => t + (e.y === "AL" ? e.d : 0), 0); // bekleyen alış emirlerine ayrılan para
   const deger = (F, c) => c.nakit + bagli(c) + Object.entries(c.v).reduce((t, [k, h]) => t + deger1(F, k, h), 0);
 
@@ -116,8 +122,7 @@
   // sec = { sepet: {NDX:[{k,w}], XU:[...]}, kalir: [...], uzak: [...] }
   const ZARAR = 0.20, ZARAR2 = 0.35, SURE = 30;
   const asil = (sec, k) => { for (const [a, f] of Object.entries((sec && sec.kat2) || {})) if (f === k) return a; return null; }; // 2x fonun asıl hissesi
-  const ikiX = sec => sec && sec.kaldirac && sec.kaldirac.acik && sec.kat2 && sec.kat2.NDX; // 2x kararı açıksa endeksin 2x fonu
-  const enAz = (c, k) => Math.max(20, komisyon(c, k) * 100); // komisyon bir alışın %1'ini geçmesin
+  const enAz = (c, k) => Math.max(k.startsWith("B:") ? 10 : 20, komisyon(c, k) * 100); // komisyon bir alışın %1'ini geçmesin
   function bol(F, c, k, hedefTutar, sec, satilan = []) { // k payını hangi hisselere böleceğiz? Yetmiyorsa endeks.
     let l = ((sec && sec.sepet && sec.sepet[k]) || []).filter(x => son(F, x.k) != null);
     if (satilan.length) { // satılanın yerine sıradaki adayı koy
@@ -134,7 +139,7 @@
   function cikisNedeni(F, c, k, sec) {
     const x = c.v[k]; if (!x || !x.oto || k[1] !== ":") return null;
     const a = asil(sec, k), h = a || k;
-    if (a && sec && sec.kaldirac && k !== ikiX(sec)) return "2x yerine düz almaya geçiliyor";
+    if (a) return "2x yerine düz almaya geçiliyor";
     if (sec && sec.uzak && sec.uzak.includes(h)) return "Haberler işinin kötüleştiğini söylüyor";
     if (deger1(F, k, x) < x.m * (1 - (a ? ZARAR2 : ZARAR))) return `%${a ? 35 : 20} zarar sınırını geçti`;
     const gun = (Date.parse(bugun(F)) - Date.parse(x.ilk)) / 864e5;
@@ -152,21 +157,24 @@
       const T = V * (hedef[k] || 0) / 100, hisseli = k === "NDX" || k === "XU";
       const satilan = [];
       for (const a of grup(k)) { const n = cikisNedeni(F, c, a, sec); if (n) { satEkle(a, kalan[a], n); if (!n.includes("geçiliyor")) satilan.push(a); } }
+      const bant = V * (k === "BTC" ? 0.05 : Math.min(0.05, (hedef[k] || 0) / 200)); // küçük paylarda sapma sınırı payın yarısı
       const fark = top(k) - T; // pay fazlaysa önce endeks, sonra en büyük satılır
-      if (fark > V * 0.05 || (!hedef[k] && fark > 1)) { let f = fark; for (const a of grup(k).sort((a, b) => a === k ? -1 : b === k ? 1 : kalan[b] - kalan[a])) { if (f < Math.max(1, V * 0.01) && hedef[k]) break; const x = Math.min(kalan[a], f); satEkle(a, x, "Payı hedefin üstünde"); f -= x; } }
-      let liste = [{ k, d: T }];
+      if ((hedef[k] && fark > bant) || (!hedef[k] && fark > 1)) { let f = fark; for (const a of grup(k).sort((a, b) => a === k ? -1 : b === k ? 1 : kalan[b] - kalan[a])) { if (f < Math.max(1, V * 0.01) && hedef[k]) break; const x = Math.min(kalan[a], f); satEkle(a, x, "Payı hedefin üstünde"); f -= x; } }
+      let liste = [{ k: k === "BTC" ? "BTC@2" : k, d: T }]; // Bitcoin 2x alınır
+      if (k === "BTC" && T > 0 && c.islem.some(i => i.y !== "AL" && kova(i.k) === "BTC" && Date.parse(bugun(F)) - Date.parse(i.t) < 30 * 864e5)) continue; // yeni satıldıysa hemen geri alma
       if (hisseli && T > 0) {
         liste = bol(F, c, k, T, sec, satilan);
         // Eldeki endeksi hisselere çevir
         if (liste.length > 1 && kalan[k] > komisyon(c, k) * 10 && kalan[k] >= T * 0.2) satEkle(k, kalan[k], "Yerine hisseler alınacak");
-        // 2x kararı yeni açıldıysa eldeki hisselerin yarısı 2x endekse geçer
-        const iki = ikiX(sec); if (k === "NDX" && liste.some(x => x.k === iki) && !kalan[iki]) for (const a of grup(k)) if (c.v[a].oto && kalan[a] / 2 >= enAz(c, a) * 0.5) satEkle(a, kalan[a] / 2, "Yarısı 2x'e geçiliyor");
       }
       const acik = T - top(k) - (c.emir || []).reduce((t, a) => t + (a.y === "AL" && kova(a.k) === k ? a.d : 0), 0);
-      if (acik < 5 || !(top(k) < 0.01 || acik > V * 0.05 || e.some(a => a.y === "SAT" && kova(a.k) === k && a.n !== "Payı hedefin üstünde"))) continue;
+      if (acik < 5 || !(top(k) < 0.01 || acik > bant || e.some(a => a.y === "SAT" && kova(a.k) === k && a.n !== "Payı hedefin üstünde"))) continue;
       if (liste.length > 1) {
         let g = liste.map(x => ({ ...x, d: Math.max(0, x.d - (kalan[x.k] || 0)) })).filter(x => !e.some(a => a.k === x.k));
-        for (let i = 0; i < 9; i++) { const t = g.reduce((q, x) => q + x.d, 0) || 1, o = Math.min(acik / t, 1.5), y = g.filter(x => x.d * o >= enAz(c, x.k) * 0.99); if (y.length === g.length) { g = g.map(x => ({ ...x, d: x.d * o })); break; } g = y; }
+        for (; g.length;) { // tutar herkese yetmiyorsa en az eksiği olandan başlayarak listeyi kısalt
+          const t = g.reduce((q, x) => q + x.d, 0) || 1, o = Math.min(acik / t, 2.5); if (g.every(x => x.d * o >= enAz(c, x.k) * 0.99)) { g = g.map(x => ({ ...x, d: x.d * o })); break; }
+          const z = g.reduce((m, x) => (x.d < m.d ? x : m)); g = g.filter(x => x !== z);
+        }
         for (const x of g) alis.push({ y: "AL", k: x.k, d: x.d, n: x.n, oto: 1 });
       } else if (komisyon(c, k) <= acik * 0.02) alis.push({ y: "AL", k: liste[0].k, d: acik });
     }
@@ -181,5 +189,5 @@
     for (const a of liste) { const h = a.y === "SAT" ? sat(F, c, a.k, a.oran) : al(F, c, a.k, Math.min(a.d, c.nakit)); if (a.oto && c.v[a.k]) c.v[a.k].oto = 1; if (h) return h; }
     return null;
   }
-  g.Cuzdan = { TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, emirIsle };
+  g.Cuzdan = { TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
 })(typeof window === "undefined" ? globalThis : window);

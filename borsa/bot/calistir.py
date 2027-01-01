@@ -99,9 +99,7 @@ def main(cikti):
     # Satılan hissenin yerine sıradaki aday
     var = {a["kod"] for a in s1 + s2 + s3}
     yedek = {"NDX": ["N:" + a["kod"] for a in sec(guclu + yildiz, 20, var)], "XU": ["B:" + a["kod"] for a in oneri_genis[5:]]}
-    kal, _ = kurallar.kaldirac(ndx)
-    if kal["acik"] and "NDX" in kat2:  # NASDAQ payının yarısı 2x endeks, yarısı düz hisseler
-        sepet["NDX"] = [{"k": kat2["NDX"], "w": 0.5, "n": "2x: trend yukarı, piyasa sakin"}] + [{**a, "w": round(a["w"] / 2, 4)} for a in sepet["NDX"]]
+    kal, _ = kurallar.alim_zamani(ndx)
     getiri = {on + k: kurallar.getiriler(d[k].dropna()) for on, d in (("N:", N), ("N:", Y), ("N:", K2), ("B:", B)) for k in d if d[k].count() > 5}
     uzak = {a["kod"] for a in guclu + yenilik + yildiz if a["karar"] == "UZAK DUR"}
     genis = kurallar.gucluler(N[[k for k in N if k in TEKNO]], ndx, 45) + kurallar.yildizlar(T, ndx, 15) + kurallar.yenilikciler(Y[[k for k in Y if k in YENILIK or kesif.get(k, 0) <= 8e9]], 15)
@@ -113,7 +111,7 @@ def main(cikti):
     bd = kurallar.bist_durumu(xu, kur); az = float(altin.iloc[-1] / altin.max() - 1); ag = kurallar.ay_ort_ustunde(altin)
     nz = kurallar.zirveden(ndx)
     st = AY.get("secim_tarihi"); secim = bool(st and 0 <= (dt.date.fromisoformat(st) - dt.date.today()).days <= 365)
-    w, neden = kurallar.dagilim(AY["temel_dagilim"], nz, ag, bd, btc["karar"], faiz=AY["politika_faizi"],
+    w, neden = kurallar.dagilim(AY["temel_dagilim"], kal["acik"], ag, bd, btc["karar"], faiz=AY["politika_faizi"],
                                 enflasyon=AY["yillik_enflasyon"], savas=bool(yorum and yorum["savas"]), secim=secim)
     dep = deprem()
     hareket = [{**a, "ad": BIST.get(a["kod"], a["kod"]), "borsa": "BIST"} for a in kurallar.olagandisi(B)] + \
@@ -127,8 +125,11 @@ def main(cikti):
     # Uyarılar: karar değişiklikleri (son 30 kayıt saklanır)
     uy = onceki.get("uyarilar", []); yeni = []
     ow = onceki.get("dagilim", {}).get("hedef", {})
+    yeniden = bool(ow) and onceki["dagilim"].get("temel") != AY["temel_dagilim"]
+    if yeniden: yeni.append({"baslik": "Dağılım kuralları yenilendi", "etiket": "DİKKAT", "metin": " · ".join(f"{AD[k]} %{v}" for k, v in w.items() if v)})
+    alim_degisti = "alim" in onceki and onceki["alim"]["acik"] != kal["acik"]
     for k in w:
-        if k in ow and ow[k] != w[k]:
+        if not yeniden and k in ow and ow[k] != w[k] and not (alim_degisti and k in ("NDX", "FON")):
             yeni.append({"baslik": f"{AD[k]}: %{ow[k]} yerine %{w[k]}", "etiket": "ARTIR" if w[k] > ow[k] else "AZALT",
                          "metin": next((n["neden"] for n in neden if n["varlik"] == k), "Önceki artış nedeni ortadan kalktı ya da pay başka varlığa geçti.")})
     for ad, yk, d in (("Bitcoin", "btc", btc), ("Ethereum", "eth", eth)):
@@ -137,8 +138,8 @@ def main(cikti):
     if onceki.get("bist") and onceki["bist"]["yukseliyor"] != bd["yukseliyor"]:
         yeni.append({"baslik": "BIST yükselişe geçti" if bd["yukseliyor"] else "BIST yükselişi bitti", "etiket": "HİSSELERE BAK" if bd["yukseliyor"] else "DİKKAT",
                      "metin": "Hızlı yükselebilecek hisseler Tahmin sayfasında." if bd["yukseliyor"] else "Hisse önerileri durdu."})
-    if "kaldirac" in onceki and onceki["kaldirac"]["acik"] != kal["acik"]:
-        yeni.append({"baslik": "NASDAQ'ta 2x'e geç" if kal["acik"] else "NASDAQ'ta 2x'ten çık", "etiket": "AL" if kal["acik"] else "SAT", "metin": kal["neden"]})
+    if alim_degisti:
+        yeni.append({"baslik": "NASDAQ'a fondan ekle" if kal["acik"] else "NASDAQ payını azalt", "etiket": "AL" if kal["acik"] else "AZALT", "metin": kal["neden"]})
     if dep and not onceki.get("deprem"):
         yeni.append({"baslik": "Büyük deprem: çimento hisselerine bak", "etiket": "DİKKAT", "metin": "2023 depreminden sonraki hafta çimento hisseleri ortalama %33 yükseldi, üç ayda çoğunu geri verdi."})
     uy = ([{**u, "zaman": simdi} for u in yeni] + uy)[:30]
@@ -149,7 +150,7 @@ def main(cikti):
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},
            "btc": btc, "eth": eth, "fon": {"faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
-           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "getiri": getiri, "kat2": kat2, "kaldirac": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
+           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "getiri": getiri, "kat2": kat2, "kaldirac": {"acik": False}, "alim": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
            "deprem": dep, "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
            "haber": {"durum": gdurum, "ozet": (yorum or {}).get("ozet", ""), "model": (yorum or {}).get("model"), "genel": (yorum or {}).get("genel"),
                      "liste": yorum["haberler"] if yorum else [{**b, "ozet": "", "etki": None} for b in bas if b["konu"]][::3][:12]}}
