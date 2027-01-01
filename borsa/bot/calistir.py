@@ -76,11 +76,11 @@ def main(cikti):
         p[v] = float(model.olasilik(X.values[:len(X) - h], y, X.values[-1:])[0]) if mb < tb else float(y.mean())
         sinav[v] = {"model": bool(mb < tb), "isabet": float(((t.p > .5) == t.y).mean()) if mb < tb else float(t.y.mean()), "hep_yukselir": float(t.y.mean()), "gun": len(t)}
 
-    guclu = [{**a, "ad": ABD_AD[a["kod"]], "alan": "Çip ve donanım" if a["kod"] in CIP else "Teknoloji"} for a in kurallar.dusmus_gucluler(N[[k for k in N if k in TEKNO]])]
+    guclu = [{**a, "ad": ABD_AD[a["kod"]], "alan": "Çip ve donanım" if a["kod"] in CIP else "Teknoloji"} for a in kurallar.gucluler(N[[k for k in N if k in TEKNO]], ndx, 8)]
     yenilik = [{**a, "ad": ABD_AD[a["kod"]], "alan": YENILIK.get(a["kod"], "Yeni keşif")} for a in kurallar.yenilikciler(Y[[k for k in Y if k in YENILIK or kesif.get(k, 0) <= 8e9]], 12)] if len(Y.columns) else []
     # Büyüme taramasından geçenler + 5 yıldan yeni NASDAQ 100 teknoloji hisseleri (SpaceX, Arm gibi); 600 milyar doların üstü artık "yeni" sayılmaz.
     T = pd.concat([N[[k for k in N if kesif.get(k, 0) < 6e11 and (k in kesif or (k in TEKNO | {"SPCX", "ARM", "APP"} and N[k].count() < 1200))]], Y[[k for k in Y if k in kesif and kesif[k] < 6e11]]], axis=1)
-    yildiz = [{**a, "ad": ABD_AD[a["kod"]], "alan": "Hızlı büyüyor" if a["kod"] in kesif else "Yeni şirket"} for a in kurallar.yildizlar(T, ndx)]
+    yildiz = [{**a, "ad": ABD_AD[a["kod"]], "alan": "Hızlı büyüyor" if a["kod"] in kesif else "Yeni şirket"} for a in kurallar.yildizlar(T, ndx, 14) if a["kod"] not in {b["kod"] for b in guclu}][:6]
     yenilik = [a for a in yenilik if a["kod"] not in {b["kod"] for b in yildiz}][:6]
     bas = haber.basliklar(); yorum, gdurum = haber.yorumla(bas, haber.hisse_basliklari(guclu + yenilik + yildiz) if os.environ.get("GEMINI_API_KEY") else None)
     for a in guclu + yenilik + yildiz:
@@ -88,22 +88,23 @@ def main(cikti):
         if y:
             a["haber"] = y["neden"]
             if y["bozulma"]: a["karar"] = "UZAK DUR"
-    # Payların hisselere bölünmesi: 3 güçlü ama düşmüş + 4 hızlı büyüyen + küçük payla 1 yenilikçi; BIST'te en güçlü 5 hisse
+    # Payların hisselere bölünmesi: en çok 4 uzun vadede güçlü ama şimdi düşmüş, kalanı hızlı büyüyen, toplam 7 + küçük payla 1 yenilikçi; BIST'te en güçlü 5 hisse
     sec = lambda l, n, haric=(): [a for a in l if a["karar"] == "AL" and a["kod"] not in haric][:n]
-    s1 = sec(yildiz, 4); s2 = sec(guclu, 3, {a["kod"] for a in s1}); s3 = sec(yenilik, 1, {a["kod"] for a in s1 + s2})
+    s2 = sec(guclu, 4); s1 = sec(yildiz, 7 - len(s2)); s3 = sec(yenilik, 1, {a["kod"] for a in s1 + s2})
     pay = (0.95 if s3 else 1) / max(1, len(s1 + s2))
     oneri_genis = kurallar.hisse_onerileri(B[[k for k in BIST if k in B]], 15)
-    sepet = {"NDX": [{"k": "N:" + a["kod"], "w": round(pay, 4), "n": "Hızlı büyüyor" if a in s1 else "Güçlü ama düşmüş"} for a in s1 + s2]
+    sepet = {"NDX": [{"k": "N:" + a["kod"], "w": round(pay, 4), "n": "Hızlı büyüyor" if a in s1 else "1, 3, 5 yılda güçlü, şimdi düşmüş" if a["g"][5] is not None else "1 ve 3 yılda güçlü, şimdi düşmüş"} for a in s2 + s1]
                     + [{"k": "N:" + a["kod"], "w": 0.05, "n": "Yenilikçi, yüksek risk"} for a in s3],
              "XU": [{"k": "B:" + a["kod"], "w": 0.2, "n": "12 aydır en güçlülerden"} for a in oneri_genis[:5]]}
     # Satılan hissenin yerine sıradaki aday
     var = {a["kod"] for a in s1 + s2 + s3}
-    yedek = {"NDX": ["N:" + a["kod"] for a in sec(yildiz + guclu, 20, var)], "XU": ["B:" + a["kod"] for a in oneri_genis[5:]]}
+    yedek = {"NDX": ["N:" + a["kod"] for a in sec(guclu + yildiz, 20, var)], "XU": ["B:" + a["kod"] for a in oneri_genis[5:]]}
     kal, _ = kurallar.kaldirac(ndx)
     if kal["acik"] and "NDX" in kat2:  # NASDAQ payının yarısı 2x endeks, yarısı düz hisseler
         sepet["NDX"] = [{"k": kat2["NDX"], "w": 0.5, "n": "2x: trend yukarı, piyasa sakin"}] + [{**a, "w": round(a["w"] / 2, 4)} for a in sepet["NDX"]]
+    getiri = {on + k: kurallar.getiriler(d[k].dropna()) for on, d in (("N:", N), ("N:", Y), ("N:", K2), ("B:", B)) for k in d if d[k].count() > 5}
     uzak = {a["kod"] for a in guclu + yenilik + yildiz if a["karar"] == "UZAK DUR"}
-    genis = kurallar.dusmus_gucluler(N[[k for k in N if k in TEKNO]], 15) + kurallar.yildizlar(T, ndx, 15) + kurallar.yenilikciler(Y[[k for k in Y if k in YENILIK or kesif.get(k, 0) <= 8e9]], 15)
+    genis = kurallar.gucluler(N[[k for k in N if k in TEKNO]], ndx, 45) + kurallar.yildizlar(T, ndx, 15) + kurallar.yenilikciler(Y[[k for k in Y if k in YENILIK or kesif.get(k, 0) <= 8e9]], 15)
     kalir = ["N:" + k for k in sorted({a["kod"] for a in genis} - uzak)] + ["B:" + a["kod"] for a in oneri_genis]
     ek = (yorum or {}).get("genel", {}).get("NDX", 0)
     ham = dict(p)
@@ -148,7 +149,7 @@ def main(cikti):
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},
            "btc": btc, "eth": eth, "fon": {"faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
-           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "kat2": kat2, "kaldirac": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
+           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "getiri": getiri, "kat2": kat2, "kaldirac": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
            "deprem": dep, "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
            "haber": {"durum": gdurum, "ozet": (yorum or {}).get("ozet", ""), "model": (yorum or {}).get("model"), "genel": (yorum or {}).get("genel"),
                      "liste": yorum["haberler"] if yorum else [{**b, "ozet": "", "etki": None} for b in bas if b["konu"]][::3][:12]}}

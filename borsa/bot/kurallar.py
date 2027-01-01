@@ -93,20 +93,24 @@ def _toparlandi(s):
     """Düşüş durdu mu: fiyat 20 günlük ortalamanın üstünde ve son 1 ay artıda."""
     return bool(s.iloc[-1] > s.tail(20).mean() and s.iloc[-1] > s.iloc[-22])
 
-def dusmus_gucluler(P, adet=6):
-    """3-5 yılda çok kazandırmış ama 1 yıllık zirvesinden %15-60 düşmüş hisseler."""
-    cik = []
+DONEM = (("gun", 1), ("hafta", 5), ("ay", 21), ("yil", 252), ("yil3", 756), ("yil5", 1260))
+def getiriler(s):
+    """Son gün, hafta, ay, 1, 3 ve 5 yıl getirisi; geçmişi yetmeyen dönem None."""
+    return [round(float(s.iloc[-1] / s.iloc[-1 - n] - 1), 4) if len(s) > n else None for _, n in DONEM]
+
+def gucluler(P, ndx, adet=6):
+    """1, 3 ve 5 yılın hepsinde güçlü, 1 ve 3 yılda NASDAQ 100'ü geçen hisseler. Son gün, hafta veya ayda düşenler önce gelir."""
+    cik = []; ng = getiriler(ndx)
     for k in P:
         s = P[k].dropna()
-        if len(s) < 756 or s.index[-1] != P.index[-1]: continue
-        y3, z = float(s.iloc[-1] / s.iloc[-756] - 1), float(s.iloc[-1] / s.tail(252).max() - 1)
-        y5 = float(s.iloc[-1] / s.iloc[-1260] - 1) if len(s) >= 1260 else None
-        if y3 < 0.5 or (y5 is not None and y5 < 0.5) or not -0.60 <= z <= -0.15: continue
-        cik.append({"kod": k, "yil3": round(y3, 3), "yil5": None if y5 is None else round(y5, 3), "zirve": round(z, 4),
-                    "ay": round(float(s.iloc[-1] / s.iloc[-22] - 1), 4), "karar": "AL" if _toparlandi(s) else "BEKLE"})
-    # Yıllık getirisi yüksek olan önce; 5 yıl varsa onun yıllık karşılığıyla ortalanır
-    g = lambda a: ((1 + a["yil3"]) ** (1 / 3) + ((1 + a["yil5"]) ** .2 if a["yil5"] is not None else (1 + a["yil3"]) ** (1 / 3))) / 2
-    return sorted(cik, key=lambda a: -g(a))[:adet]
+        if len(s) <= 756 or s.index[-1] != P.index[-1]: continue
+        g = getiriler(s); _, _, _, y1, y3, y5 = g
+        if y1 < max(.2, ng[3]) or y3 < max(.5, ng[4]) or (y5 is not None and y5 < 1): continue
+        dus = [(ad, x) for ad, x, e in (("bugün", g[0], -.03), ("bu hafta", g[1], -.04), ("bu ay", g[2], -.05)) if x <= e]
+        en = min(dus, key=lambda a: a[1]) if dus else None
+        cik.append({"kod": k, "g": g, "zirve": round(float(s.iloc[-1] / s.tail(252).max() - 1), 4), "dusus": list(en) if en else None,
+                    "karar": "AL" if en and s.iloc[-1] > s.tail(200).mean() else "BEKLE"})
+    return sorted(cik, key=lambda a: (a["karar"] != "AL", a["dusus"] is None, -a["g"][3]))[:adet]
 
 def yenilikciler(P, adet=6):
     """Küçük yenilikçilerde yalnız yükselişe geçenler AL alır; sıralama son 3 aylık güce göredir."""
@@ -114,7 +118,7 @@ def yenilikciler(P, adet=6):
     for k in P:
         s = P[k].dropna()
         if len(s) < 64 or s.index[-1] != P.index[-1]: continue
-        cik.append({"kod": k, "ay3": round(float(s.iloc[-1] / s.iloc[-64] - 1), 4), "ay": round(float(s.iloc[-1] / s.iloc[-22] - 1), 4),
+        cik.append({"kod": k, "g": getiriler(s), "ay3": round(float(s.iloc[-1] / s.iloc[-64] - 1), 4), "ay": round(float(s.iloc[-1] / s.iloc[-22] - 1), 4),
                     "zirve": round(float(s.iloc[-1] / s.tail(252).max() - 1), 4), "oynak": round(float(s.pct_change().tail(60).std()), 4),
                     "karar": "AL" if _toparlandi(s) and s.iloc[-1] > s.tail(50).mean() else "BEKLE"})
     return sorted(cik, key=lambda a: (a["karar"] != "AL", -a["ay3"]))[:adet]
@@ -127,6 +131,7 @@ def yildizlar(P, ndx, adet=6):
         if len(s) < 64 or s.index[-1] != P.index[-1]: continue
         x = ndx.reindex(s.index, method="ffill")
         g = lambda n: float((s.iloc[-1] / s.iloc[-1 - n]) / (x.iloc[-1] / x.iloc[-1 - n]) - 1)
+        if len(s) > 252 and (s.iloc[-1] <= s.iloc[-253] or g(252) <= 0) or len(s) > 756 and s.iloc[-1] <= s.iloc[-757] or len(s) > 1260 and s.iloc[-1] <= s.iloc[-1261]: continue  # 1, 3, 5 yılda kaybettireni alma
         if g(63) <= 0 or (len(s) > 126 and g(126) <= 0) or s.iloc[-1] <= s.tail(50).mean(): continue
-        cik.append({"kod": k, "fark3": round(g(63), 4), "zirve": round(float(s.iloc[-1] / s.tail(252).max() - 1), 4), "yeni": len(s) < 252, "karar": "AL"})
+        cik.append({"kod": k, "g": getiriler(s), "fark3": round(g(63), 4), "zirve": round(float(s.iloc[-1] / s.tail(252).max() - 1), 4), "yeni": len(s) < 252, "karar": "AL"})
     return sorted(cik, key=lambda a: -a["fark3"])[:adet]
