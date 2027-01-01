@@ -149,7 +149,7 @@ const saat = m => new Date(m * 6e4).toLocaleString("tr-TR", { day: "numeric", mo
 const ayAd = s => new Date(s + "-15").toLocaleDateString("tr-TR", { month: "short", year: "numeric" });
 
 // ---- ayrıntılı grafik ----
-const ARALIK = [["1G", "Günlük"], ["1H", "Haftalık"], ["1A", "Aylık"], ["3A", "3 aylık"], ["1Y", "Yıllık"]], onbellek = {};
+const ARALIK = [["1G", "Günlük"], ["1H", "Haftalık"], ["1A", "Aylık"], ["3A", "3 aylık"], ["1Y", "Yıllık"], ["5Y", "5 yıllık"]], onbellek = {};
 const birimi = k => tlMi(k) ? (k === "XU" ? "" : " ₺") : k === "NDX" ? "" : " $", fy = (k, x) => say(x, C.son(F, k) * (tlMi(k) ? kur() : 1) < 5 ? 3 : 2) + birimi(k);
 async function seriGetir(k, a) { // [[dakika, fiyat], ...] varlığın kendi para biriminde
   const t = C.seri(k);
@@ -159,32 +159,36 @@ async function seriGetir(k, a) { // [[dakika, fiyat], ...] varlığın kendi par
     if (!n) n = (await (await getir(canliYol + "g/" + t.replace(":", "_") + ".json")).json())[a === "1G" ? "d" : "h"];
     onbellek[an + a] = [Date.now(), n]; return n;
   }
+  if (a === "5Y") {
+    const c = onbellek[t + a]; let n = c; if (!n) n = onbellek[t + a] = await (await getir(KAYNAK + "b/" + t.replace(":", "_") + ".json?t=" + Math.floor(Date.now() / 36e5))).json();
+    const v = P && P.f[t]; return v && F.canli[t] && v[2] > n.at(-1)[0] + 720 ? n.concat([[v[2], v[0]]]) : n;
+  }
   const g = { "1G": 2, "1H": 8, "1A": 31, "3A": 92, "1Y": 400 }[a], sonT = Date.parse(F.gunler.at(-1)), n = F.gunler.map((d, i) => [Date.parse(d) / 6e4 + 720, F.s[t][i] && (tlMi(t) || t === "FON" ? F.s[t][i] * F.s.TRY[i] : F.s[t][i]), d]).filter(x => x[1] && (sonT - Date.parse(x[2])) / 864e5 <= g).map(x => [x[0], x[1]]);
   const c = P && P.f[t]; if (c && F.canli[t] && c[2] > n.at(-1)[0] - 720) { if (new Date(c[2] * 6e4).toISOString().slice(0, 10) === F.gunler.at(-1)) n.pop(); n.push([c[2], c[0]]); } return n;
 }
 function detay(k) {
   const t = C.seri(k), fiyat = h("p", { cls: "dev", st: "font-size:32px" }), deg = h("p", { cls: "kal" }), yer = h("div", { st: "min-height:226px" }), kut = h("div", { cls: "dort", st: "grid-template-columns:repeat(3,1fr)" }), cub = h("div", { cls: "arl", role: "group", "aria-label": "Grafik aralığı" }); let sira = 0;
   const sec = async a => {
-    D.detay = a; kaydet(); const no = ++sira; cub.replaceChildren(...ARALIK.filter(x => t !== "FON" || x[0] !== "1G").map(([x, ad]) => h("button", { cls: x === a ? "on" : "", "aria-pressed": x === a ? "true" : "false", st: "padding:8px 10px", on: () => sec(x) }, ad)));
+    D.detay = a; kaydet(); const no = ++sira; cub.replaceChildren(...ARALIK.filter(x => t !== "FON" || (x[0] !== "1G" && x[0] !== "5Y")).map(([x, ad]) => h("button", { cls: x === a ? "on" : "", "aria-pressed": x === a ? "true" : "false", st: "padding:8px 7px", on: () => sec(x) }, ad)));
     let n; try { n = await seriGetir(k, a); } catch (e) { n = null; } if (no !== sira) return;
     const v = P && P.f[t], kn = (x => tlMi(t) ? x * kur() : x)(C.son(F, t)), onc = a === "1G" && v && v[1] ? v[1] : null;
     if (!n || n.length < 2) { fiyat.textContent = t === "FON" ? "" : fy(t, kn); deg.textContent = ""; kut.replaceChildren(); return yer.replaceChildren(h("p", { cls: "sol", st: "padding:90px 0;text-align:center" }, "Bu aralık için veri yok. Başka bir aralık seç.")); }
-    const ilk = onc || n[0][1], sonP = n.at(-1)[1], yaz = x => { const p = x ? x[1] : sonP, f = p - ilk; fiyat.textContent = t === "FON" ? yz(p / n[0][1] - 1, 2) : fy(t, p); deg.className = "kal " + rk(p / ilk - 1); deg.replaceChildren(t === "FON" ? "" : (f > 0 ? "+" : f < 0 ? "−" : "") + fy(t, Math.abs(f)) + " (" + yz(p / ilk - 1, 2) + ") ", h("span", { cls: "sol" }, x ? zamanYaz(x[0], a) : a === "1G" ? (kripto(t) ? "son 24 saat" : "son işlem günü") : ARALIK.find(z => z[0] === a)[1].toLocaleLowerCase("tr"))); }; yaz();
+    const ilk = onc || n[0][1], sonP = n.at(-1)[1], yaz = x => { const p = x ? x[1] : sonP, f = p - ilk; fiyat.textContent = t === "FON" ? yz(p / n[0][1] - 1, 2) : fy(t, p); deg.className = "kal " + rk(p / ilk - 1); deg.replaceChildren(t === "FON" ? "" : (f > 0 ? "+" : f < 0 ? "−" : "") + fy(t, Math.abs(f)) + " (" + yz(p / ilk - 1, 2) + ") ", h("span", { cls: "sol" }, x ? zamanYaz(x[0], a) : a === "1G" ? (kripto(t) ? "son 24 saat" : "son işlem günü") : a === "5Y" && Date.now() / 6e4 - n[0][0] < 2.55e6 ? "ilk veri " + new Date(n[0][0] * 6e4).toLocaleDateString("tr-TR", { month: "short", year: "numeric" }) : ARALIK.find(z => z[0] === a)[1].toLocaleLowerCase("tr"))); }; yaz();
     yer.replaceChildren(buyukGrafik(n, a, onc, t, yaz));
     const d = n.map(x => x[1]), y = F.s[t].map((x, i) => x && (tlMi(t) ? x * F.s.TRY[i] : x)).filter(Boolean).concat(sonP), kk = (b, x) => h("div", {}, h("p", { cls: "kal", st: "font-size:13px" }, x), sol(b));
-    kut.replaceChildren(...(t === "FON" ? [] : [kk("En düşük", fy(t, Math.min(...d))), kk("En yüksek", fy(t, Math.max(...d))), onc ? kk("Önceki kapanış", fy(t, onc)) : kk("Dönem başı", fy(t, n[0][1])), kk("1 yılın dibi", fy(t, Math.min(...y))), kk("1 yılın zirvesi", fy(t, Math.max(...y))), kk("Son veri", zamanYaz(n.at(-1)[0], "1G", true))]));
+    kut.replaceChildren(...(t === "FON" ? [] : [kk("En düşük", fy(t, Math.min(...d))), kk("En yüksek", fy(t, Math.max(...d))), onc ? kk("Önceki kapanış", fy(t, onc)) : kk("Dönem başı", fy(t, n[0][1])), kk("1 yılın dibi", fy(t, Math.min(...y))), kk("1 yılın zirvesi", fy(t, Math.max(...y))), kk("Son veri", zamanYaz(v ? v[2] : n.at(-1)[0], "1G", true))]));
   };
-  sec(ARALIK.some(x => x[0] === D.detay) && !(t === "FON" && D.detay === "1G") ? D.detay : t === "FON" ? "1A" : "1G"); return h("div", {}, fiyat, deg, yer, cub, kut);
+  sec(ARALIK.some(x => x[0] === D.detay) && !(t === "FON" && (D.detay === "1G" || D.detay === "5Y")) ? D.detay : t === "FON" ? "1A" : "1G"); return h("div", {}, fiyat, deg, yer, cub, kut);
 }
-const zamanYaz = (m, a, kisa) => new Date(m * 6e4).toLocaleString("tr-TR", { ...(a === "1G" ? { hour: "2-digit", minute: "2-digit", ...(kisa ? { day: "numeric", month: "short" } : {}) } : a === "1H" ? { weekday: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", ...(a === "1Y" ? { year: "numeric" } : {}) }), timeZone: "Europe/Istanbul" });
+const zamanYaz = (m, a, kisa) => new Date(m * 6e4).toLocaleString("tr-TR", { ...(a === "1G" ? { hour: "2-digit", minute: "2-digit", ...(kisa ? { day: "numeric", month: "short" } : {}) } : a === "1H" ? { weekday: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", ...(a === "1Y" || a === "5Y" ? { year: "numeric" } : {}) }), timeZone: "Europe/Istanbul" });
 function buyukGrafik(n, a, onc, t, yaz) {
   const W = 354, H = 220, R = 52, U = 10, A = 24, d = n.map(x => x[1]), w = W - R, hep = onc ? d.concat(onc) : d; let mn = Math.min(...hep), mx = Math.max(...hep); if (mx === mn) { mx *= 1.001; mn *= .999; }
   const X = i => i / (n.length - 1) * (w - 4) + 2, Y = v => U + (mx - v) / (mx - mn) * (H - U - A), yes = d.at(-1) >= (onc || d[0]), r = yes ? "#2fd180" : "#ff6470", s = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "gr", role: "img", "aria-label": "Fiyat grafiği", style: "margin:6px 0;touch-action:pan-y;user-select:none" }), yz2 = (x, y, m, o = {}) => svg("text", { x, y, fill: "#9a9fa9", "font-size": 10.5, ...o }, m);
   s.append(svg("defs", {}, svg("linearGradient", { id: "dg", x1: 0, y1: 0, x2: 0, y2: 1 }, svg("stop", { offset: 0, "stop-color": r, "stop-opacity": .28 }), svg("stop", { offset: 1, "stop-color": r, "stop-opacity": 0 }))));
   const ham = (mx - mn) / 4, us = 10 ** Math.floor(Math.log10(ham)), ad2 = [1, 2, 2.5, 5, 10].find(x => x * us >= ham) * us, hn = Math.max(0, Math.min(3, -Math.floor(Math.log10(ad2) + 1e-9) + (ad2 / us === 2.5 ? 1 : 0)));
   if (t !== "FON") for (let v = Math.ceil(mn / ad2) * ad2; v <= mx + 1e-9; v += ad2) s.append(svg("line", { x1: 0, x2: w, y1: Y(v), y2: Y(v), stroke: "#22252b" }), yz2(w + 6, Y(v) + 3.5, say(v, hn)));
-  const et2 = (m => a === "1G" ? m.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }) : a === "1H" ? m.toLocaleDateString("tr-TR", { weekday: "short", timeZone: "Europe/Istanbul" }) : m.toLocaleDateString("tr-TR", a === "1Y" ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" }));
-  let sonX = -99, sonE = ""; n.forEach((x, i) => { const e = et2(new Date(x[0] * 6e4)), px = X(i), yeni = a === "1H" ? e !== sonE : true; if (yeni && px - sonX > (a === "1H" ? 34 : 68) && px < w - 24) { s.append(yz2(px, H - 6, e, { "text-anchor": i ? "middle" : "start" })); sonX = px; } sonE = e; });
+  const et2 = (m => a === "1G" ? m.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }) : a === "1H" ? m.toLocaleDateString("tr-TR", { weekday: "short", timeZone: "Europe/Istanbul" }) : m.toLocaleDateString("tr-TR", a === "5Y" ? { year: "numeric" } : a === "1Y" ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" }));
+  const gr = a === "1H" || a === "5Y"; let sonX = -99, sonE = ""; n.forEach((x, i) => { const e = et2(new Date(x[0] * 6e4)), px = X(i), yeni = gr ? e !== sonE : true; if (yeni && px - sonX > (gr ? 34 : 68) && px < w - 24) { s.append(yz2(px, H - 6, e, { "text-anchor": i ? "middle" : "start" })); sonX = px; } sonE = e; });
   if (onc) s.append(svg("line", { x1: 0, x2: w, y1: Y(onc), y2: Y(onc), stroke: "#9a9fa9", "stroke-dasharray": "2 4" }));
   const yol = n.map((x, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(x[1]).toFixed(1)).join("");
   s.append(svg("path", { d: yol + `L${X(n.length - 1)} ${H - A}L${X(0)} ${H - A}Z`, fill: "url(#dg)" }), svg("path", { d: yol, fill: "none", stroke: r, "stroke-width": 1.8, "stroke-linejoin": "round" }));

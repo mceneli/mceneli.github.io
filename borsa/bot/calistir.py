@@ -55,10 +55,10 @@ def main(cikti):
     onceki = oku(cikti / "veri.json", {}); kayit = oku(cikti / "gecmis.json", [])
     ndx = kapanmis(veri.yahoo("^NDX"), 21); vix, tnx, irx = (veri.yahoo(s) for s in ("^VIX", "^TNX", "^IRX"))
     xu = kapanmis(veri.yahoo("XU100.IS"), 16); altin = veri.yahoo("GC=F"); kur = veri.yahoo("TRY=X")
-    btcg, ethg = veri.yahoo("BTC-USD", 2), veri.yahoo("ETH-USD", 2)
+    btcg, ethg = veri.yahoo("BTC-USD", 5.2), veri.yahoo("ETH-USD", 5.2)
     btc, eth = (kurallar.macd_karari(veri.aylik_kripto(c)) for c in ("BTC_USDT", "ETH_USDT"))
-    bh = veri.toplu([k + ".IS" for k in sorted(set(BIST) | set(CIMENTO))], 2); nh = veri.toplu(NDX, 5.2)
-    kesif = veri.kesif(); yh = veri.toplu(sorted((set(YENILIK) | set(kesif)) - set(NDX)), 2)
+    bh = veri.toplu([k + ".IS" for k in sorted(set(BIST) | set(CIMENTO))], 5.2); nh = veri.toplu(NDX, 5.2)
+    kesif = veri.kesif(); yh = veri.toplu(sorted((set(YENILIK) | set(kesif)) - set(NDX)), 5.2)
     if len(bh) < 60 or len(nh) < 60: raise SystemExit(f"eksik hisse verisi: BIST {len(bh)}, NASDAQ {len(nh)}")
     B = pd.DataFrame({k[:-3]: kapanmis(s, 16) for k, s in bh.items()}).sort_index(); N, Y = (pd.DataFrame({k: kapanmis(s, 21) for k, s in h.items()}).sort_index() for h in (nh, yh))
     ABD_AD = {k: s.attrs["ad"].split(",")[0].replace(" Inc.", "").replace(" Corporation", "").replace(" Holdings", "")[:28] for h in (nh, yh) for k, s in h.items()} | {"SPCX": "SpaceX"}
@@ -155,6 +155,14 @@ def main(cikti):
     fy = {"gunler": [g.strftime("%Y-%m-%d") for g in G], "adlar": {"B:" + k: v for k, v in BIST.items()} | {"N:" + k: v for k, v in ABD_AD.items()},
           "s": {k: [None if pd.isna(x) else float(f"{x:.6g}") for x in s] for k, s in S.items()}}
     def yaz(ad, x): (cikti / ad).write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False), "utf-8")
+    # 5 yıllık grafikler: haftalık kapanış, varlığın kendi para biriminde, her varlık ayrı küçük dosya
+    (cikti / "b").mkdir(exist_ok=True)
+    uzun = {"NDX": ndx, "XU": xu, "GOLD": altin, "BTC": btcg, "ETH": ethg} | {"B_" + k: B[k] for k in B} | {"N_" + k: T_[k] for T_ in (N, Y) for k in T_}
+    for k, s in uzun.items():
+        s = s.dropna(); s = s[s.index >= s.index[-1] - pd.DateOffset(years=5)]
+        q = s.groupby(s.index.to_period("W")).tail(1)
+        if s.index[0] != q.index[0]: q = pd.concat([s.iloc[:1], q])
+        yaz(f"b/{k}.json", [[int(t.timestamp() // 60) + 720, float(f"{v:.6g}")] for t, v in q.items()])
     yaz("veri.json", cik); yaz("fiyat.json", fy); yaz("gecmis.json", kayit)
 
     gm = [f"{a['ad']} {'+' if a['gun'] > 0 else '-'}%{abs(a['gun']) * 100:.1f}".replace(".", ",") for a in hareket if a["gun"] > 0][:5]

@@ -37,6 +37,6 @@ jobs:
           cd /tmp/veri && rm -rf .git && git init -q -b borsa-veri
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add veri.json fiyat.json gecmis.json
+          git add veri.json fiyat.json gecmis.json b
           git commit -qm "Günlük veri"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" borsa-veri
