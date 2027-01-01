@@ -103,3 +103,15 @@ def yenilikciler(P, adet=6):
                     "zirve": round(float(s.iloc[-1] / s.tail(252).max() - 1), 4), "oynak": round(float(s.pct_change().tail(60).std()), 4),
                     "karar": "AL" if _toparlandi(s) and s.iloc[-1] > s.tail(50).mean() else "BEKLE"})
     return sorted(cik, key=lambda a: (a["karar"] != "AL", -a["ay3"]))[:adet]
+
+def yildizlar(P, ndx, adet=6):
+    """Palantir gibi: NASDAQ 100'ü 3 ve 6 ayda geçen, 50 günlük ortalamasının üstündeki hisseler. Yeni halka arzda yalnız 3 ay aranır."""
+    cik = []
+    for k in P:
+        s = P[k].dropna()
+        if len(s) < 64 or s.index[-1] != P.index[-1]: continue
+        x = ndx.reindex(s.index, method="ffill")
+        g = lambda n: float((s.iloc[-1] / s.iloc[-1 - n]) / (x.iloc[-1] / x.iloc[-1 - n]) - 1)
+        if g(63) <= 0 or (len(s) > 126 and g(126) <= 0) or s.iloc[-1] <= s.tail(50).mean(): continue
+        cik.append({"kod": k, "fark3": round(g(63), 4), "zirve": round(float(s.iloc[-1] / s.tail(252).max() - 1), 4), "yeni": len(s) < 252, "karar": "AL"})
+    return sorted(cik, key=lambda a: -a["fark3"])[:adet]
