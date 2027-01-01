@@ -3,7 +3,7 @@ import sys, os, json, datetime as dt, urllib.request, pathlib
 import numpy as np, pandas as pd
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import veri, model, kurallar, haber
-from semboller import BIST, NDX, CIMENTO, TEKNO, CIP, YENILIK
+from semboller import BIST, NDX, CIMENTO, TEKNO, CIP, YENILIK, KAT2
 
 KLASOR = pathlib.Path(__file__).parent
 AY = json.loads((KLASOR / "ayarlar.json").read_text("utf-8"))
@@ -61,7 +61,11 @@ def main(cikti):
     kesif = veri.kesif(); yh = veri.toplu(sorted((set(YENILIK) | set(kesif)) - set(NDX)), 5.2)
     if len(bh) < 60 or len(nh) < 60: raise SystemExit(f"eksik hisse verisi: BIST {len(bh)}, NASDAQ {len(nh)}")
     B = pd.DataFrame({k[:-3]: kapanmis(s, 16) for k, s in bh.items()}).sort_index(); N, Y = (pd.DataFrame({k: kapanmis(s, 21) for k, s in h.items()}).sort_index() for h in (nh, yh))
+    kh = veri.toplu(sorted(KAT2.values()), 5.2); K2 = pd.DataFrame({k: kapanmis(s, 21) for k, s in kh.items()}).sort_index()
     ABD_AD = {k: s.attrs["ad"].split(",")[0].replace(" Inc.", "").replace(" Corporation", "").replace(" Holdings", "")[:28] for h in (nh, yh) for k, s in h.items()} | {"SPCX": "SpaceX"}
+    son2 = N.index[-1]  # fiyatı güncel olmayan (kapanmış olabilecek) 2x fonlar listeye girmez
+    kat2 = {("NDX" if a == "NDX" else "N:" + a): "N:" + f for a, f in KAT2.items() if f in K2 and K2[f].last_valid_index() == son2 and (a == "NDX" or a in N or a in Y)}
+    ABD_AD |= {f: f"{'NASDAQ 100' if a == 'NDX' else ABD_AD.get(a, a)} 2x" for a, f in KAT2.items()}
 
     X = model.ozellikler(ndx, vix, tnx, irx); p, sinav = {}, {}
     for v, h in model.VADELER.items():
@@ -139,7 +143,7 @@ def main(cikti):
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},
            "btc": btc, "eth": eth, "fon": {"faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
-           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
+           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "sepet": sepet, "yedek": yedek, "kat2": kat2, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
            "deprem": dep, "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
            "haber": {"durum": gdurum, "ozet": (yorum or {}).get("ozet", ""), "model": (yorum or {}).get("model"), "genel": (yorum or {}).get("genel"),
                      "liste": yorum["haberler"] if yorum else [{**b, "ozet": "", "etki": None} for b in bas if b["konu"]][::3][:12]}}
@@ -150,14 +154,14 @@ def main(cikti):
     k_ = dol(kur); S = {"NDX": dol(ndx), "XU": dol(xu) / k_, "GOLD": dol(altin), "FON": fon_endeksi(G) / k_, "BTC": dol(btcg), "ETH": dol(ethg), "TRY": k_}
     for k in BIST:
         if k in B: S["B:" + k] = dol(B[k].dropna()) / k_
-    for T in (N, Y):
+    for T in (N, Y, K2):
         for k in T: S["N:" + k] = dol(T[k].dropna())
     fy = {"gunler": [g.strftime("%Y-%m-%d") for g in G], "adlar": {"B:" + k: v for k, v in BIST.items()} | {"N:" + k: v for k, v in ABD_AD.items()},
           "s": {k: [None if pd.isna(x) else float(f"{x:.6g}") for x in s] for k, s in S.items()}}
     def yaz(ad, x): (cikti / ad).write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False), "utf-8")
     # 5 yıllık grafikler: haftalık kapanış, varlığın kendi para biriminde, her varlık ayrı küçük dosya
     (cikti / "b").mkdir(exist_ok=True)
-    uzun = {"NDX": ndx, "XU": xu, "GOLD": altin, "BTC": btcg, "ETH": ethg} | {"B_" + k: B[k] for k in B} | {"N_" + k: T_[k] for T_ in (N, Y) for k in T_}
+    uzun = {"NDX": ndx, "XU": xu, "GOLD": altin, "BTC": btcg, "ETH": ethg} | {"B_" + k: B[k] for k in B} | {"N_" + k: T_[k] for T_ in (N, Y, K2) for k in T_}
     for k, s in uzun.items():
         s = s.dropna(); s = s[s.index >= s.index[-1] - pd.DateOffset(years=5)]
         q = s.groupby(s.index.to_period("W")).tail(1)

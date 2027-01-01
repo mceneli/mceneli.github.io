@@ -63,12 +63,14 @@
 
   // Hedef dağılıma göre yapılacak işlemler. NASDAQ ve BIST payı, tutar yetiyorsa hisselere bölünür.
   // sec = { sepet: {NDX:[{k,w}], XU:[...]}, kalir: [...], uzak: [...] }
-  const ZARAR = 0.20, SURE = 30;
+  const ZARAR = 0.20, ZARAR2 = 0.35, SURE = 30;
+  const asil = (sec, k) => { for (const [a, f] of Object.entries((sec && sec.kat2) || {})) if (f === k) return a; return null; }; // 2x fonun asıl hissesi
+  const katla = (c, sec, k) => (c.kat === 2 && sec && sec.kat2 && sec.kat2[k]) || k;
   const enAz = (c, k) => Math.max(20, komisyon(c, k) * 100); // komisyon bir alışın %1'ini geçmesin
   function bol(F, c, k, hedefTutar, sec, satilan = []) { // k payını hangi hisselere böleceğiz? Yetmiyorsa endeks.
-    let l = c.bicim === "endeks" ? [] : ((sec && sec.sepet && sec.sepet[k]) || []).filter(x => son(F, x.k) != null);
+    let l = c.bicim === "endeks" ? [] : ((sec && sec.sepet && sec.sepet[k]) || []).map(x => ({ ...x, k: katla(c, sec, x.k) })).filter(x => son(F, x.k) != null);
     if (satilan.length) { // satılanın yerine sıradaki adayı koy
-      const ay = new Set(l.map(x => x.k)), y = (((sec.yedek || {})[k]) || []).filter(a => son(F, a) != null && !ay.has(a) && !c.v[a] && !satilan.includes(a));
+      const ay = new Set(l.map(x => x.k)), y = (((sec.yedek || {})[k]) || []).map(a => katla(c, sec, a)).filter(a => son(F, a) != null && !ay.has(a) && !c.v[a] && !satilan.includes(a));
       l = l.filter(x => !satilan.includes(x.k));
       for (let i = 0; i < satilan.length && y.length && l.length < 8; i++) l.push({ k: y.shift(), w: k === "XU" ? 0.2 : 0.12, n: "Satılanın yerine" });
     }
@@ -76,14 +78,17 @@
       const t = l.reduce((q, x) => q + x.w, 0), i = l.findIndex(x => hedefTutar * x.w / t < enAz(c, x.k)); if (i < 0) { l = l.map(x => ({ ...x, d: hedefTutar * x.w / t })); break; }
       let z = 0; l.forEach((x, j) => { if (x.w <= l[z].w) z = j; }); l = l.filter((_, j) => j !== z);
     }
-    return l.length >= 3 ? l : [{ k, d: hedefTutar }];
+    return l.length >= 3 ? l : [{ k: katla(c, sec, k), d: hedefTutar }];
   }
   function cikisNedeni(F, c, k, sec) {
     const x = c.v[k]; if (!x || !x.oto || k[1] !== ":") return null;
-    if (sec && sec.uzak && sec.uzak.includes(k)) return "Haberler işinin kötüleştiğini söylüyor";
-    if (deger1(F, k, x) < x.m * (1 - ZARAR)) return "%20 zarar sınırını geçti";
+    const a = asil(sec, k), h = a || k;
+    if (c.kat === 2 && sec && sec.kat2 && sec.kat2[k]) return "2x karşılığına geçiliyor";
+    if (c.kat !== 2 && a) return "1x'e geçiliyor";
+    if (sec && sec.uzak && sec.uzak.includes(h)) return "Haberler işinin kötüleştiğini söylüyor";
+    if (deger1(F, k, x) < x.m * (1 - (a ? ZARAR2 : ZARAR))) return `%${a ? 35 : 20} zarar sınırını geçti`;
     const gun = (Date.parse(bugun(F)) - Date.parse(x.ilk)) / 864e5;
-    if (gun >= SURE && sec && sec.kalir && sec.kalir.length && !sec.kalir.includes(k)) return "Artık güçlü hisseler listesinde değil";
+    if (gun >= SURE && sec && sec.kalir && sec.kalir.length && h !== "NDX" && !sec.kalir.includes(h)) return "Artık güçlü hisseler listesinde değil";
     return null;
   }
   function emirler(F, c, hedef, sec) {
@@ -96,14 +101,14 @@
     for (const k of TEMEL) if (k !== "FON") {
       const T = V * (hedef[k] || 0) / 100, hisseli = k === "NDX" || k === "XU";
       const satilan = [];
-      for (const a of grup(k)) { const n = cikisNedeni(F, c, a, sec); if (n) { satEkle(a, kalan[a], n); satilan.push(a); } }
+      for (const a of grup(k)) { const n = cikisNedeni(F, c, a, sec); if (n) { satEkle(a, kalan[a], n); if (!n.includes("geçiliyor")) satilan.push(a); } }
       const fark = top(k) - T; // pay fazlaysa önce endeks, sonra en büyük satılır
       if (fark > V * 0.05 || (!hedef[k] && fark > 1)) { let f = fark; for (const a of grup(k).sort((a, b) => a === k ? -1 : b === k ? 1 : kalan[b] - kalan[a])) { if (f < Math.max(1, V * 0.01) && hedef[k]) break; const x = Math.min(kalan[a], f); satEkle(a, x, "Payı hedefin üstünde"); f -= x; } }
-      let liste = [{ k, d: T }];
+      let liste = [{ k, d: T }]; const tek = () => liste.length === 1 && liste[0].k === k;
       if (hisseli && T > 0) {
         liste = bol(F, c, k, T, sec, satilan);
         // Eldeki endeksi hisselere çevir
-        if (liste.length > 1 && kalan[k] > komisyon(c, k) * 10 && kalan[k] >= T * 0.2) satEkle(k, kalan[k], "Yerine hisseler alınacak");
+        if (!tek() && kalan[k] > komisyon(c, k) * 10 && kalan[k] >= T * 0.2) satEkle(k, kalan[k], liste.length > 1 ? "Yerine hisseler alınacak" : "2x karşılığına geçiliyor");
       }
       const acik = T - top(k);
       if (acik < 5 || !(top(k) < 0.01 || acik > V * 0.05 || e.some(a => a.y === "SAT" && kova(a.k) === k && a.n !== "Payı hedefin üstünde"))) continue;
@@ -111,7 +116,7 @@
         let g = liste.map(x => ({ ...x, d: Math.max(0, x.d - (kalan[x.k] || 0)) })).filter(x => !e.some(a => a.k === x.k));
         for (let i = 0; i < 9; i++) { const t = g.reduce((q, x) => q + x.d, 0) || 1, o = Math.min(acik / t, 1.5), y = g.filter(x => x.d * o >= enAz(c, x.k) * 0.99); if (y.length === g.length) { g = g.map(x => ({ ...x, d: x.d * o })); break; } g = y; }
         for (const x of g) alis.push({ y: "AL", k: x.k, d: x.d, n: x.n, oto: 1 });
-      } else if (komisyon(c, k) <= acik * 0.02) alis.push({ y: "AL", k, d: acik });
+      } else if (komisyon(c, k) <= acik * 0.02) alis.push({ y: "AL", k: liste[0].k, d: acik, oto: 1 });
     }
     const ihtiyac = alis.reduce((t, a) => t + a.d, 0);
     if (ihtiyac > bos + V * 0.01 && kalan.FON > 0) satEkle("FON", ihtiyac - bos, "Alışlar için");
@@ -124,5 +129,5 @@
     for (const a of liste) { const h = a.y === "SAT" ? sat(F, c, a.k, a.oran) : al(F, c, a.k, Math.min(a.d, c.nakit)); if (a.oto && c.v[a.k]) c.v[a.k].oto = 1; if (h) return h; }
     return null;
   }
-  g.Cuzdan = { TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula };
+  g.Cuzdan = { TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula, asil };
 })(typeof window === "undefined" ? globalThis : window);

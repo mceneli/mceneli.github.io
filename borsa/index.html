@@ -77,12 +77,12 @@ const kapat = () => dl.close(); dl.addEventListener("click", e => { if (e.target
 const btn = (t, on, s = "") => h("button", { cls: "btn " + s, on }, t);
 
 function yeniCuzdan(ilk) {
-  const a = h("input", { maxlength: 24, placeholder: "Örneğin adın", autocomplete: "off" }), p = h("input", { inputmode: "decimal", value: "10.000" }), b = h("select", {}, h("option", { value: "$" }, "Dolar ($)"), h("option", { value: "₺" }, "Lira (₺)")), hat = h("p", { cls: "hat", role: "alert" });
+  const a = h("input", { maxlength: 24, placeholder: "Örneğin adın", autocomplete: "off" }), p = h("input", { inputmode: "decimal", value: "10.000" }), b = h("select", {}, h("option", { value: "$" }, "Dolar ($)"), h("option", { value: "₺" }, "Lira (₺)")), ks = h("select", {}, h("option", { value: 1 }, "1x (daha güvenli)"), h("option", { value: 2 }, "2x (iki kat kazanç ya da kayıp)")), hat = h("p", { cls: "hat", role: "alert" });
   pencere(h("h1", {}, ilk ? "Sanal cüzdanını aç" : "Yeni cüzdan"), sol("Gerçek para kullanılmaz. Cüzdan yalnız bu telefonda saklanır, başkası göremez."),
-    h("label", {}, "Cüzdan adı", a), h("div", { cls: "cift" }, h("label", {}, "Sanal para", p), h("label", {}, "Para birimi", b)), hat,
+    h("label", {}, "Cüzdan adı", a), h("div", { cls: "cift" }, h("label", {}, "Sanal para", p), h("label", {}, "Para birimi", b)), h("label", {}, "NASDAQ payı", ks), hat,
     btn("Cüzdanı aç", () => {
       const t = sayiOku(p.value), d = b.value === "₺" ? t / kur() : t; if (!a.value.trim()) return hat.textContent = "Bir ad yaz."; if (!(d >= 10) || d > 1e9) return hat.textContent = "Tutar en az 10 dolar değerinde olmalı.";
-      const c = C.yeni(a.value.trim(), d); D.sira.push(c); D.secili = c.id; D.birim = b.value; C.guncelle(F, c); kaydet(); kapat(); git("ev");
+      const c = C.yeni(a.value.trim(), d); c.kat = +ks.value; D.sira.push(c); D.secili = c.id; D.birim = b.value; C.guncelle(F, c); kaydet(); kapat(); git("ev");
     }), ilk ? btn("Yedek koddan aç", yedekAc, "iki") : btn("Vazgeç", kapat, "iki"));
 }
 function yedekAc() {
@@ -115,6 +115,10 @@ function varlik(k) {
   const kal2 = +(k.split("@")[1] || 1);
   pencere(str(h("h1", { st: "margin:0" }, ad(k)), logo(k)), h("p", { cls: "sol", st: "margin:6px 0 2px" }, t[1] === ":" ? (t[0] === "B" ? "BIST " : "ABD ") + t.slice(2) : "") , detay(k),
     x && krt(str(h("span", {}, "Cüzdanındaki değer"), kal(para(d))), str(h("span", {}, "Kâr / zarar"), h("span", { cls: "kal " + rk(d - x.m) }, pr(d - x.m) + " (" + yz(d / x.m - 1) + ")")), kal2 > 1 && h("p", { cls: "sol", st: "margin-top:8px" }, "Borçla alındı: fiyat alış anından yaklaşık %" + Math.round(100 / kal2) + " düşerse bu para sıfırlanır.")),
+    (() => { // 2x bilgisi
+      const a = C.asil(V, k), f = V.kat2 && V.kat2[k], g = z => { const s = F.s[z], i = Math.max(s.findIndex(q => q != null), a ? F.s[k].findIndex(q => q != null) : 0); return C.son(F, z) / s[i] - 1; }, sure = a && F.s[k].findIndex(q => q != null) > 20 ? "Fon açıldığından beri" : "Son 1 yılda";
+      if (a) return krt(str(kal("2x fon"), et("YÜKSEK RİSK", "r")), h("p", { cls: "sol", st: "margin-top:6px" }, `Günlük hareketin 2 katını hedefler. Koyduğundan fazlasını kaybetmezsin. Fiyat inip çıktıkça erir: ${sure.toLocaleLowerCase("tr")} ${ad(a)} ${yz(g(a), 0)}, bu fon ${yz(g(k), 0)}.`), h("button", { cls: "kcp", st: "margin-top:10px", on: () => varlik(a) }, "1x'ini gör"));
+      return f && F.s[f] ? h("button", { cls: "btn iki", on: () => varlik(f) }, "2x'ini gör (" + f.slice(2) + ")") : null; })(),
     btn("Al", () => alPencere(k)), x && h("div", { cls: "cift" }, btn("Yarısını sat", () => satis(k, .5), "iki"), btn("Hepsini sat", () => satis(k, 1), "teh")), btn("Kapat", kapat, "iki"));
 }
 function satis(k, o) { const e = C.sat(F, cz(), k, o); if (e) return; degisti(); kapat(); }
@@ -126,8 +130,8 @@ function alPencere(k0) {
     btn("Sanal olarak al", () => { const y = sayiOku(t.value), d = Math.min(D.birim === "₺" ? y / kur() : y); const e = isNaN(y) ? "Bir tutar yaz." : C.alKaynakli(F, c, tam(), d); if (e) return hat.textContent = e; degisti(); kapat(); git("ev"); }), btn("Vazgeç", kapat, "iki"));
 }
 function ara() {
-  const q = h("input", { placeholder: "Hisse ara: THYAO, Aselsan, NVDA", "aria-label": "Hisse ara", autocomplete: "off" }), l = h("div", {}), hep = ["NDX", "XU", "GOLD", "FON", "BTC", "ETH", ...Object.keys(F.s).filter(k => k[1] === ":")], duz = s => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
-  const ciz2 = () => { const a = duz(q.value.trim()); l.replaceChildren(...hep.filter(k => C.son(F, k) != null && (!a || duz(k.slice(2) + " " + ad(k)).includes(a) || duz(ad(k)).includes(a))).slice(0, a ? 30 : 16).map(k => h("button", { cls: "sat", on: () => varlik(k) }, logo(k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(k)), sol(k[0] === "B" && k[1] === ":" ? "BIST " + k.slice(2) : k[1] === ":" ? "ABD " + k.slice(2) : "")), h("span", { cls: "u " + rk(gunDeg(k)) }, gunDeg(k) == null ? "" : yz(gunDeg(k)))))); if (!l.children.length) l.append(sol("Bulunamadı. BIST 100, NASDAQ 100 ve yenilikçi şirketler var.")); };
+  const q = h("input", { placeholder: "Ara: THYAO, NVIDIA, 2x", "aria-label": "Hisse ara", autocomplete: "off" }), l = h("div", {}), hep = ["NDX", "XU", "GOLD", "FON", "BTC", "ETH", ...Object.keys(F.s).filter(k => k[1] === ":")], duz = s => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+  const ciz2 = () => { const a = duz(q.value.trim()); l.replaceChildren(...hep.filter(k => C.son(F, k) != null && (!a || duz(k.slice(2) + " " + ad(k)).includes(a) || duz(ad(k)).includes(a))).slice(0, a ? 70 : 16).map(k => h("button", { cls: "sat", on: () => varlik(k) }, logo(k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(k)), sol(k[0] === "B" && k[1] === ":" ? "BIST " + k.slice(2) : k[1] === ":" ? "ABD " + k.slice(2) : "")), h("span", { cls: "u " + rk(gunDeg(k)) }, gunDeg(k) == null ? "" : yz(gunDeg(k)))))); if (!l.children.length) l.append(sol("Bulunamadı. BIST 100, NASDAQ 100 ve yenilikçi şirketler var.")); };
   q.addEventListener("input", ciz2); ciz2(); pencere(h("h1", {}, "Varlık seç"), q, l, btn("Kapat", kapat, "iki"));
 }
 const gunDeg = k => { if (k === "FON") return null; const v = P && P.f[C.seri(k)]; if (v && v[1] && F.canli && F.canli[C.seri(k)]) return v[0] / v[1] - 1; const s = F.s[C.seri(k)].filter(x => x != null); return s.length > 1 ? s[s.length - 1] / s[s.length - 2] - 1 : null; };
@@ -209,8 +213,9 @@ function elimde() {
 }
 const izler = () => V.zaman + C.bugun(F) + elimde().map(a => a.k).join();
 
-const hisSat = (o, alt) => h("button", { cls: "sat", on: () => varlik("N:" + o.kod) }, logo("N:" + o.kod), h("span", { cls: "o" }, h("p", { cls: "kal" }, o.ad), sol(o.kod + " · " + o.alan), h("p", { cls: "sol", st: "white-space:normal" }, alt), o.haber && h("p", { cls: "sol", st: "white-space:normal" }, "Haber: " + o.haber)), et(o.karar));
+const hisSat = (o, alt) => h("button", { cls: "sat", on: () => varlik("N:" + o.kod) }, logo("N:" + o.kod), h("span", { cls: "o" }, h("p", { cls: "kal" }, o.ad), sol(o.kod + " · " + o.alan + (V.kat2 && V.kat2["N:" + o.kod] ? " · 2x: " + V.kat2["N:" + o.kod].slice(2) : "")), h("p", { cls: "sol", st: "white-space:normal" }, alt), o.haber && h("p", { cls: "sol", st: "white-space:normal" }, "Haber: " + o.haber)), et(o.karar));
 
+const katSec = c => V.kat2 && h("div", { st: "margin-top:12px" }, str(h("span", {}, "NASDAQ payı"), h("span", { st: "display:flex;gap:6px" }, [1, 2].map(x => h("button", { cls: "kcp" + ((c.kat || 1) === x ? " on" : ""), "aria-pressed": (c.kat || 1) === x ? "true" : "false", on: () => { c.kat = x; kaydet(); ciz(); } }, x + "x")))), c.kat === 2 && h("p", { cls: "sol", st: "margin-top:6px" }, "2x karşılığı olanlar 2x alınır. Kazanç da kayıp da yaklaşık iki katına çıkar; hisse 2x'leri dalgalı dönemde hızla erir."));
 // Yapılacaklar: önce satışlar, sonra paylara göre gruplanmış alışlar
 function emirListe(c, V0, e) {
   const sr = a => h("div", { cls: "sat" }, logo(a.k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(a.k)), h("p", { cls: "sol", st: "white-space:normal" }, para(a.d) + " · portföyün %" + say(a.d / V0 * 100, 1)), a.n && h("p", { cls: "sol", st: "white-space:normal" }, a.n)), et(a.y));
@@ -230,8 +235,8 @@ const S = {
       c.iz.length > 1 ? grafik([...(iz.length > 1 ? iz : c.iz.slice(-2))], 110, altYaz) : h("p", { cls: "sol", st: "margin:14px 0" }, "Grafik ikinci işlem gününde başlayacak."),
       c.iz.length > 1 && h("div", { cls: "arl" }, [[7, "1H"], [30, "1A"], [91, "3A"], [365, "1Y"], [0, "Tümü"]].map(([g, t]) => h("button", { cls: D.aralik === g ? "on" : "", on: () => { D.aralik = g; kaydet(); ciz(); } }, t))),
       say2.map(a => krt(str(kal(a.ad + " " + yz(a.gun)), et(a.gun > 0 ? "YARISINI SAT" : "DİKKAT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Uyarılar sayfasında ayrıntısı var."))),
-      e.length ? krt(str(kal("Bugün yapman gereken"), sol(tarih(V.zaman))), emirListe(c, d, e), btn("Hepsini sanal olarak uygula", () => { const x = C.uygula(F, c, e); degisti(); if (x) pencere(h("h1", {}, "Tamamlanamadı"), sol(x), btn("Kapat", kapat)); }))
-        : krt(str(kal("Bugün işlem yok"), et("TUT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Cüzdanın önerilen dağılıma yakın.")),
+      e.length ? krt(str(kal("Bugün yapman gereken"), sol(tarih(V.zaman))), katSec(c), emirListe(c, d, e), btn("Hepsini sanal olarak uygula", () => { const x = C.uygula(F, c, e); degisti(); if (x) pencere(h("h1", {}, "Tamamlanamadı"), sol(x), btn("Kapat", kapat)); }))
+        : krt(str(kal("Bugün işlem yok"), et("TUT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Cüzdanın önerilen dağılıma yakın."), katSec(c)),
       krt(str(kal("Paranı şöyle böl"), sol("Öneri")), h("div", { cls: "bol" }, Object.entries(w).filter(a => a[1]).map(([k, v]) => h("i", { st: `flex:${v};background:${RENK[k]}` }))), sol(Object.entries(w).filter(a => a[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => AD[k] + " %" + v).join(" · ")), !w.BTC && h("p", { cls: "sol", st: "margin-top:6px" }, "Bitcoin AL verirse fondan %5 oraya geçer.")),
       h("h2", {}, "Varlıklarım"), h("div", {}, Object.entries(c.v).map(([k, x]) => [k, C.deger1(F, k, x), x]).sort((a, b) => b[1] - a[1]).map(([k, y, x]) => h("button", { cls: "sat", on: () => varlik(k) }, logo(k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(k)), sol("Portföyün %" + say(y / d * 100, 0))), h("span", { cls: "u" }, h("p", { cls: "kal" }, para(y)), h("p", { cls: rk(Math.round((y / x.m - 1) * 1000)), st: "font-size:13px" }, yz(y / x.m - 1)))))),
       h("div", { cls: "sat" }, h("span", { cls: "log", st: "background:#d5d8de" }, D.birim), h("span", { cls: "o" }, h("p", { cls: "kal" }, "Nakit")), h("span", { cls: "u kal" }, para(c.nakit))), btn("Varlık al", ara, "iki"),
@@ -247,6 +252,9 @@ const S = {
       krt(kal("Tahmin ne kadar tutuyor?"), h("p", { cls: "sol", st: "margin:4px 0 8px" }, "2005'ten beri denendi. Hep “yükselir” demek de neredeyse aynı sonucu verdi, yani model geleceği bilmiyor."), Object.keys(VA).map(k => str(h("span", {}, VA[k]), h("span", {}, "%" + say(t.sinav[k].isabet * 100, 0) + " ", h("span", { cls: "sol" }, "(hep yükselir: %" + say(t.sinav[k].hep_yukselir * 100, 0) + ")")))),
         h("p", { cls: "sol", st: "margin-top:8px" }, t.canli.gun.n ? `Uygulama açıldığından beri günlük ${t.canli.gun.n} tahminde isabet: %${say(t.canli.gun.isabet * 100, 0)}.` : "Canlı karne ilk günlük sonuçla başlayacak.")),
       krt(kal("Güçlü ama düşmüş NASDAQ hisseleri"), h("p", { cls: "sol", st: "margin-top:4px" }, "3-5 yılda çok kazandırmış, son 1 yıldaki zirvesinden en az %15 düşmüş teknoloji ve çip hisseleri."), V.guclu.length ? V.guclu.map(o => hisSat(o, `3 yıl ${yz(o.yil3, 0)}, zirveden ${yz(o.zirve, 0)}`)) : sol("Bugün bu koşula uyan yok."), h("p", { cls: "sol", st: "margin-top:8px" }, "AL: düşüş durmuş, hisse son 1 ayda toparlanmış. Geçmiş denemede bu seçim aynı listedeki hisselerin ortalamasını belirgin geçemedi; NASDAQ payının en çok üçte birini ayır.")),
+      V.kat2 && krt(str(kal("2x fonlar"), et("YÜKSEK RİSK", "r")), h("p", { cls: "sol", st: "margin:4px 0 6px" }, "2006'dan beri NASDAQ 100'ün 2x fonu (QLD) yılda ortalama %23 kazandırdı, 1x %16. Ama 2x en kötü dönemde %83 düştü, 1x %53. Hisse 2x'leri daha da risklidir."),
+        [["NDX", V.kat2.NDX], ...[...new Set([...V.yildiz, ...V.guclu, ...V.yenilik].map(o => "N:" + o.kod))].map(a => [a, V.kat2[a]])].filter(x => x[1] && F.s[x[1]] && C.son(F, x[1])).slice(0, 10).map(([a, f]) => { const i = F.s[f].findIndex(q => q != null), g = z => C.son(F, z) / F.s[z][i] - 1; return h("button", { cls: "sat", on: () => varlik(f) }, logo(f), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(f)), h("p", { cls: "sol", st: "white-space:normal" }, `${f.slice(2)} · ${i > 20 ? tarih(F.gunler[i]) + " sonrası" : "1 yılda"} 1x ${yz(g(a), 0)}, 2x ${yz(g(f), 0)}`))); }),
+        h("p", { cls: "sol", st: "margin-top:8px" }, `Toplam ${Object.keys(V.kat2).length} fon var; "Varlık al" içinde "2x" diye ara.`)),
       krt(kal("Yeni Palantir adayları"), h("p", { cls: "sol", st: "margin-top:4px" }, `Uygulama her gün tarar: satışı ve kârı yılda %25'ten hızlı büyüyenler ile SpaceX, Arm gibi yeni şirketler. Bugün ${V.tarama} hisseden NASDAQ'ı geçenler:`), V.yildiz.length ? V.yildiz.map(o => hisSat(o, `3 ayda NASDAQ'tan %${say(o.fark3 * 100, 0)} iyi, zirveden ${yz(o.zirve, 0)}`)) : sol("Bugün bu koşula uyan yok."), h("p", { cls: "sol", st: "margin-top:8px" }, "Geçmiş denemede bu kural 3 aylık dönemlerin ancak yarısında işe yaradı; kazancı birkaç büyük yıldız getirdi. Tek hisseye yüklenme.")),
       krt(str(kal("Yenilikçi küçük şirketler"), et("YÜKSEK RİSK", "r")), h("p", { cls: "sol", st: "margin-top:4px" }, "Rigetti gibi kuantum, çip, uzay, nükleer ve robot şirketleri; her gün yeni adlar da taranır."), V.yenilik.map(o => hisSat(o, `3 ay ${yz(o.ay3, 0)}, zirveden ${yz(o.zirve, 0)}, günde %${say(o.oynak * 100, 0)} oynar`)), h("p", { cls: "sol", st: "margin-top:8px" }, "Toplamı portföyün %2'sini geçmesin. Bu liste geçmişte denenmedi; paranın tamamı gidebilir.")),
       krt(str(kal("BIST 100"), et("Hedef %" + W.XU, b.yukseliyor ? "g" : "")), h("p", { st: "margin-top:8px" }, `Dolar bazında 5 yıllık ortalamasının %${say(Math.abs(b.ort5_fark * 100), 0)} ${b.ort5_fark < 0 ? "altında" : "üstünde"}, zirvesinden ${yz(b.zirve_usd, 0)} (lira bazında ${yz(b.zirve_tl, 0)}).`),
@@ -309,7 +317,7 @@ async function yukle() {
   [V, F] = await Promise.all([al("veri.json"), al("fiyat.json")]);
 }
 (async () => {
-  try { const x = JSON.parse(localStorage.getItem("borsa1")); if (x && Array.isArray(x.sira)) { D = { ...D, ...x }; D.sira = D.sira.filter(gecerli); if (!cz()) D.secili = D.sira[0]?.id || null; } } catch (e) { }
+  try { const x = JSON.parse(localStorage.getItem("borsa1")); if (x && Array.isArray(x.sira)) { D = { ...D, ...x }; D.sira = D.sira.filter(gecerli); for (const c of D.sira) if (c.kat == null) c.kat = 2; if (!cz()) D.secili = D.sira[0]?.id || null; } } catch (e) { }
   try { await yukle(); } catch (e) { document.getElementById("ic").replaceChildren(h("h1", {}, "Veri alınamadı"), sol("İnterneti kontrol edip yeniden dene. Cüzdanın güvende."), btn("Yeniden dene", () => location.reload())); return; }
   await Promise.race([canliYukle(), new Promise(r => setTimeout(r, 4000))]);
   for (const c of D.sira) { C.guncelle(F, c); C.izle(F, c); } kaydet(); ciz(); setInterval(yenile, 3e5); navigator.storage?.persist?.();
