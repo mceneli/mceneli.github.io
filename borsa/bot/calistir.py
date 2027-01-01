@@ -22,10 +22,15 @@ def deprem():
     try: return [{"yer": f["properties"]["place"], "buyukluk": f["properties"]["mag"]} for f in json.loads(veri.indir(u, 2))["features"]]
     except Exception as e: print("deprem verisi yok:", e); return []
 
-def fon_endeksi(gunler):
-    """Fon getirisi, politika faizinden hesaplanan yaklaşık değerdir (stopaj düşülmüş)."""
-    g = (gunler - gunler[0]).days.values
-    return pd.Series(100 * np.power(1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365, g), gunler)
+def fon_endeksi(gunler, fon=None, onceki=None):
+    """Para piyasası fonunun liradaki değeri, kazançtan %17,5 kesinti düşülmüş. Gerçek fon fiyatından, alınamazsa politika faizinden hesaplanır.
+    Cüzdandaki fon adetleri bozulmasın diye düzey, önceki çalışmanın aynı gündeki düzeyine bağlanır."""
+    if fon is not None: s = (1 + fon.pct_change().fillna(0) * AY["fon_net_orani"]).cumprod().reindex(gunler, method="ffill").bfill()
+    else: s = pd.Series(np.power(1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365, (gunler - gunler[0]).days.values), gunler)
+    s = 100 * s / s.iloc[0]; o = onceki or {}
+    for g, f, t in reversed(list(zip(o.get("gunler", []), o.get("s", {}).get("FON", []), o.get("s", {}).get("TRY", [])))[:-10]):
+        if f and t and pd.Timestamp(g) in s.index: return s * (f * t / s[pd.Timestamp(g)])
+    return s
 
 def oku(p, yoksa):
     try: return json.loads(p.read_text("utf-8"))
@@ -68,12 +73,23 @@ def main(cikti):
     B = pd.DataFrame({k[:-3]: kapanmis(s, 16) for k, s in bh.items()}).sort_index(); N, Y = (pd.DataFrame({k: kapanmis(s, 21) for k, s in h.items()}).sort_index() for h in (nh, yh))
     kh = veri.toplu(sorted(KAT2.values()), 5.2); K2 = pd.DataFrame({k: kapanmis(s, 21) for k, s in kh.items()}).sort_index()
     FN = {}; FAD = {}  # hisse yoğun fonlar: seçilenler ve son bir yılda seçilmiş olanlar (cüzdanda kalmış olabilir)
-    eski_fon = onceki.get("fonlar", {}); secili = (KY.get("fon") or {"d": []})["d"]
+    # Listeden çıkan hisseler cüzdanda kalmış olabilir: önerilmez ama fiyatları 400 gün daha alınır.
+    eski_fon = onceki.get("fonlar", {}); bg = dt.date.today(); gor = KY.setdefault("gorulen", {})
+    for k in oku(cikti / "fiyat.json", {}).get("s", {}):
+        if k[1:2] == ":" and k[2:] not in eski_fon and k[2:] not in KAT2.values(): gor.setdefault(k, bg.isoformat())
+    gor |= {"N:" + k: bg.isoformat() for d in (N, Y) for k in d} | {"B:" + k: bg.isoformat() for k in B}
+    for k in [k for k, g in gor.items() if (bg - dt.date.fromisoformat(g)).days > 400]: del gor[k]
+    es = veri.toplu(sorted(k[2:] for k in gor if k[0] == "N" and k[2:] not in N and k[2:] not in Y and k[2:] not in K2), 5.2); eb = veri.toplu(sorted(k[2:] + ".IS" for k in gor if k[0] == "B" and k[2:] not in B), 5.2)
+    K2 = pd.concat([K2] + [kapanmis(s, 21).rename(k) for k, s in es.items()], axis=1).sort_index(); EB = {k[:-3]: kapanmis(s, 16) for k, s in eb.items()}; EAD = {k[:-3]: s.attrs["ad"][:28] for k, s in eb.items()}
+    secili = (KY.get("fon") or {"d": []})["d"]
     for a in secili + [{"kod": k, "ad": v} for k, v in eski_fon.items() if k not in {x["kod"] for x in secili}][:15]:
         try: FN[a["kod"]] = kaynak.fon_fiyat(a["kod"]); FAD[a["kod"]] = a["ad"]
         except Exception as e: print("fon fiyatı alınamadı:", a["kod"], type(e).__name__)
     FN = {k: s for k, s in FN.items() if len(s) > 200}; secili = [a["kod"] for a in secili if a["kod"] in FN]
-    ABD_AD = {k: s.attrs["ad"].split(",")[0].replace(" Inc.", "").replace(" Corporation", "").replace(" Holdings", "")[:28] for h in (nh, yh) for k, s in h.items()} | {"SPCX": "SpaceX", "IBM": "IBM", "GOOGL": "Google (Alphabet)", "TSM": "TSMC"}
+    PF = None; pf = (KY.get("ppf") or {"d": None})["d"]
+    try: PF = kaynak.fon_fiyat(pf["kod"]) if pf else None
+    except Exception as e: print("para piyasası fonu fiyatı alınamadı:", type(e).__name__)
+    ABD_AD = {k: s.attrs["ad"].split(",")[0].replace(" Inc.", "").replace(" Corporation", "").replace(" Holdings", "")[:28] for h in (es, nh, yh) for k, s in h.items()} | {"SPCX": "SpaceX", "IBM": "IBM", "GOOGL": "Google (Alphabet)", "TSM": "TSMC"}
     son2 = N.index[-1]  # fiyatı güncel olmayan (kapanmış olabilecek) 2x fonlar listeye girmez
     kat2 = {("NDX" if a == "NDX" else "N:" + a): "N:" + f for a, f in KAT2.items() if f in K2 and K2[f].last_valid_index() == son2 and (a == "NDX" or a in N or a in Y)}
     ABD_AD |= {f: f"{'NASDAQ 100' if a == 'NDX' else ABD_AD.get(a, a)} 2x" for a, f in KAT2.items()}
@@ -120,7 +136,7 @@ def main(cikti):
     var = {a["kod"] for a in s1 + s2 + s3}
     yedek = {"NDX": ["N:" + a["kod"] for a in sec(guclu + yildiz, 20, var)], "XU": ["B:" + a["kod"] for a in oneri_genis[10:]]}
     kal, _ = kurallar.alim_zamani(ndx)
-    getiri = {on + k: kurallar.getiriler(d[k].dropna()) for on, d in (("N:", N), ("N:", Y), ("N:", K2), ("B:", B)) for k in d if d[k].count() > 5} | {"B:" + k: kurallar.getiriler(s) for k, s in FN.items()}
+    getiri = {on + k: kurallar.getiriler(d[k].dropna()) for on, d in (("N:", N), ("N:", Y), ("N:", K2), ("B:", B)) for k in d if d[k].count() > 5} | {"B:" + k: kurallar.getiriler(s) for k, s in (FN | EB).items()}
     for q in kuantum:
         if any(a["kod"] == q["kod"] and a["karar"] == "UZAK DUR" for a in guclu + yenilik + yildiz): q["karar"] = "UZAK DUR"
     uzak = {a["kod"] for a in guclu + yenilik + yildiz if a["karar"] == "UZAK DUR"}
@@ -171,9 +187,9 @@ def main(cikti):
            "tahmin": {"p": p, "haber_oncesi": ham, "sinav": sinav, "canli": puanla(kayit, ndx)},
            "ndx": {"fiyat": float(ndx.iloc[-1]), "zirve": nz, "ort200": float(ndx.iloc[-1] / ndx.tail(200).mean() - 1), "faiz10": float(tnx.iloc[-1]), "vix": float(vix.iloc[-1])},
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},
-           "btc": btc, "eth": eth, "fon": {"faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
+           "btc": btc, "eth": eth, "fon": {**(onceki.get("fon", {}) if PF is None else {"kod": pf["kod"], "ad": pf["ad"], "fiyat": float(PF.iloc[-1]), "gun": float(PF.iloc[-1] / PF.iloc[-2] - 1)}), "faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
-           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "kuantum": kuantum, "sepet": sepet, "yedek": yedek, "getiri": getiri, "kat2": kat2, "kaldirac": {"acik": False}, "alim": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
+           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "kuantum": kuantum, "alanlar": YENILIK, "sepet": sepet, "yedek": yedek, "getiri": getiri, "kat2": kat2, "kaldirac": {"acik": False}, "alim": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": len(T.columns), "hareketler": hareket,
            "deprem": dep, "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
            "haber": {"durum": gdurum, "ozet": (yorum or {}).get("ozet", ""), "model": (yorum or {}).get("model"), "genel": (yorum or {}).get("genel"),
                      "liste": yorum["haberler"] if yorum else [{**b, "ozet": "", "etki": None} for b in bas if b["konu"]][::3][:12]}}
@@ -181,23 +197,24 @@ def main(cikti):
     # Cüzdan için dolar cinsinden son 1 yılın fiyatları
     son = max(ndx.index[-1], xu.index[-1]); G = ndx.index.union(xu.index); G = G[G <= son][-262:]
     dol = lambda s: s.reindex(G, method="ffill")
-    k_ = dol(kur); S = {"NDX": dol(ndx), "XU": dol(xu) / k_, "GOLD": dol(altin), "FON": fon_endeksi(G) / k_, "BTC": dol(btcg), "ETH": dol(ethg), "TRY": k_}
+    k_ = dol(kur); S = {"NDX": dol(ndx), "XU": dol(xu) / k_, "GOLD": dol(altin), "FON": fon_endeksi(G, PF, oku(cikti / "fiyat.json", {})) / k_, "BTC": dol(btcg), "ETH": dol(ethg), "TRY": k_}
     for k in BIST:
         if k in B: S["B:" + k] = dol(B[k].dropna()) / k_
-    for k, s in FN.items(): S["B:" + k] = dol(s) / k_
+    for k, s in (FN | EB).items(): S["B:" + k] = dol(s) / k_
     for T in (N, Y, K2):
         for k in T: S["N:" + k] = dol(T[k].dropna())
-    fy = {"gunler": [g.strftime("%Y-%m-%d") for g in G], "adlar": {"B:" + k: v for k, v in BIST.items()} | {"B:" + k: v for k, v in FAD.items()} | {"N:" + k: v for k, v in ABD_AD.items()},
+    fy = {"gunler": [g.strftime("%Y-%m-%d") for g in G], "adlar": {"B:" + k: v for k, v in (EAD | BIST).items()} | {"B:" + k: v for k, v in FAD.items()} | {"N:" + k: v for k, v in ABD_AD.items()},
           "s": {k: [None if pd.isna(x) else float(f"{x:.6g}") for x in s] for k, s in S.items()}}
     def yaz(ad, x): (cikti / ad).write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False), "utf-8")
     # 5 yıllık grafikler: haftalık kapanış, varlığın kendi para biriminde, her varlık ayrı küçük dosya
     (cikti / "b").mkdir(exist_ok=True)
-    uzun = {"NDX": ndx, "XU": xu, "GOLD": altin, "BTC": btcg, "ETH": ethg} | {"B_" + k: B[k] for k in B} | {"B_" + k: s for k, s in FN.items()} | {"N_" + k: T_[k] for T_ in (N, Y, K2) for k in T_}
+    uzun = {"NDX": ndx, "XU": xu, "GOLD": altin, "BTC": btcg, "ETH": ethg, "TRY": kur} | {"B_" + k: B[k] for k in B} | {"B_" + k: s for k, s in (FN | EB).items()} | {"N_" + k: T_[k] for T_ in (N, Y, K2) for k in T_}
     for k, s in uzun.items():
         s = s.dropna(); s = s[s.index >= s.index[-1] - pd.DateOffset(years=5)]
         q = s.groupby(s.index.to_period("W")).tail(1)
         if s.index[0] != q.index[0]: q = pd.concat([s.iloc[:1], q])
         yaz(f"b/{k}.json", [[int(t.timestamp() // 60) + 720, float(f"{v:.6g}")] for t, v in q.items()])
+    if PF is not None: yaz("b/FON.json", [[int(t.timestamp() // 60) + 720, float(f"{v:.7g}")] for t, v in PF.items()])
     yaz("veri.json", cik); yaz("fiyat.json", fy); yaz("gecmis.json", kayit); yaz("kaynak.json", KY)
 
     gm = [f"{a['ad']} {'+' if a['gun'] > 0 else '-'}%{abs(a['gun']) * 100:.1f}".replace(".", ",") for a in hareket if a["gun"] > 0][:5]

@@ -37,7 +37,7 @@ def kesin(k, g, gun, V, f):
     except Exception as h: print("temettü bilgisi yok:", k, type(h).__name__)
     en = "XU" if k[0] == "B" else "NDX"; x = f.get(en); ex = x[0] / x[1] - 1 if x and x[1] else 0
     if abs(ex) >= .02 and ex / g >= .3: o.append({"m": ("BIST 100" if en == "XU" else "NASDAQ 100") + f" da aynı gün {yuz(ex)}: bütün borsa hareketli."})
-    grup = next((({c for c in YENILIK if YENILIK[c] == a}, a) for a in [YENILIK.get(kod)] if a), (CIP, "Çip") if kod in CIP else None) if k[0] == "N" else None
+    YEN = V.get("alanlar") or YENILIK; grup = next((({c for c in YEN if YEN[c] == a}, a) for a in [YEN.get(kod)] if a), (CIP, "Çip") if kod in CIP else None) if k[0] == "N" else None
     if grup:
         r = [f["N:" + c][0] / f["N:" + c][1] - 1 for c in grup[0] if c != kod and f.get("N:" + c) and f["N:" + c][1]]
         if len(r) >= 3 and abs(statistics.median(r)) >= .025 and statistics.median(r) * g > 0: o.append({"m": f"{grup[1]} hisseleri topluca hareketli, ortası {yuz(statistics.median(r))}."})

@@ -54,6 +54,26 @@ Başlıkta olmayan bilgi ekleme.
 
 """
 
+def sor(istem, sure=240):
+    """Gemini'ye tek soru, JSON yanıt. Alınamazsa hata verir."""
+    anahtar = os.environ.get("GEMINI_API_KEY", "").strip(); bitis = time.time() + sure
+    if not anahtar: raise RuntimeError("anahtar yok")
+    hata = None
+    for tur in range(3):
+        for m in MODELLER:
+            if time.time() > bitis: raise hata
+            try:
+                r = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
+                                           json.dumps({"contents": [{"parts": [{"text": istem}]}], "generationConfig": {"responseMimeType": "application/json"}}).encode(),
+                                           {"Content-Type": "application/json", "x-goog-api-key": anahtar})
+                with urllib.request.urlopen(r, timeout=90) as y: c = json.loads(y.read())
+                return json.loads("".join(p.get("text", "") for p in c["candidates"][0]["content"]["parts"] if not p.get("thought")))
+            except Exception as e:
+                hata = e; print("Gemini hatası:", m, type(e).__name__, getattr(e, "code", ""), flush=True)
+                if getattr(e, "code", "") in (401, 403): raise
+        time.sleep(15)
+    raise hata
+
 def _sinirla(d):
     o = {}
     for k in VARLIK:

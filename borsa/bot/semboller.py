@@ -113,8 +113,8 @@ MRVL META MU MSFT MPWR NVDA NXPI PLTR PANW QCOM SNDK STX SHOP SNPS TER TXN WDC W
 CIP = set("AMD ADI AMAT ARM ASML ALAB AVGO INTC KLAC LRCX LITE MRVL MU MPWR NVDA NXPI QCOM SNDK STX TER TXN WDC".split())
 # NASDAQ 100'de olmayan büyük teknoloji şirketleri (çoğu New York borsasında)
 BUYUK = set("IBM ORCL CRM TSM NOW DELL HPE SNOW GLW APH VRT CIEN COHR SAP UBER SPOT ACN HON".split()) - set(NDX)
-KUANTUM = "GOOGL IBM MSFT HON RGTI IONQ QBTS QUBT INFQ ARQQ".split()  # büyükler kuantumdan az, küçükler yalnız ondan kazanır
-# NASDAQ 100 dışındaki küçük yenilikçiler (Rigetti gibi). Yeni adlar ayrıca her gün Yahoo taramasından eklenir.
+KUANTUM_BUYUK = "GOOGL IBM MSFT HON".split(); KUANTUM = KUANTUM_BUYUK + "RGTI IONQ QBTS QUBT INFQ ARQQ".split()  # büyükler kuantumdan az, küçükler yalnız ondan kazanır
+# NASDAQ 100 dışındaki küçük yenilikçiler (Rigetti gibi). Bu yalnız başlangıç listesidir: kaynak.yenilik() her hafta yenisini bulur.
 YENILIK = {}
 for alan, kodlar in {"Kuantum": "RGTI IONQ QBTS QUBT INFQ ARQQ", "Çip": "CRDO NVTS AEHR ACLS SITM AMBA MXL POET AAOI LSCC RMBS ONTO CAMT COHR WOLF INDI ALGM",
                      "Yapay zekâ altyapısı": "IREN APLD CIFR CRWV", "Uzay": "ASTS LUNR RDW PL", "Nükleer": "OKLO SMR NNE",
