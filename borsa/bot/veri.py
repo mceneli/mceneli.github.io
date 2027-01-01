@@ -28,7 +28,17 @@ def yahoo(sembol, yil=None, duzeltilmis=False):
     q = x["indicators"]
     c = q["adjclose"][0]["adjclose"] if duzeltilmis and "adjclose" in q else q["quote"][0]["close"]
     s = pd.Series(c, i, dtype=float).dropna()
-    return s[~s.index.duplicated(keep="last")]
+    s = s[~s.index.duplicated(keep="last")]
+    s.attrs["ad"] = x["meta"].get("longName") or x["meta"].get("shortName") or sembol
+    return s
+
+def kesif(adet=100):
+    """Yahoo'nun 'büyüyen teknoloji' taramasından 0,3-8 milyar dolar değerindeki ABD şirketleri."""
+    u = f"https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=growth_technology_stocks&count={adet}"
+    try: q = json.loads(indir(u, 2))["finance"]["result"][0]["quotes"]
+    except Exception as e: print("keşif yok:", type(e).__name__); return []
+    return [x["symbol"] for x in q if x.get("quoteType") == "EQUITY" and x["symbol"].isalpha() and 3e8 <= (x.get("marketCap") or 0) <= 8e9
+            and (x.get("averageDailyVolume3Month") or 0) * (x.get("regularMarketPrice") or 0) >= 2e7]
 
 def toplu(semboller, yil, isci=6):
     def f(s):

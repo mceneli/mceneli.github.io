@@ -73,3 +73,33 @@ def olagandisi(P, esik=3.0, en_az=0.05):
         if sd > 0 and abs(g) >= max(esik * sd, en_az) and abs(g) < 0.5:
             cik.append({"kod": k, "gun": round(g, 4), "normal": round(sd, 4)})
     return sorted(cik, key=lambda a: -abs(a["gun"]))
+
+def _toparlandi(s):
+    """Düşüş durdu mu: fiyat 20 günlük ortalamanın üstünde ve son 1 ay artıda."""
+    return bool(s.iloc[-1] > s.tail(20).mean() and s.iloc[-1] > s.iloc[-22])
+
+def dusmus_gucluler(P, adet=6):
+    """3-5 yılda çok kazandırmış ama 1 yıllık zirvesinden %15-60 düşmüş hisseler."""
+    cik = []
+    for k in P:
+        s = P[k].dropna()
+        if len(s) < 756 or s.index[-1] != P.index[-1]: continue
+        y3, z = float(s.iloc[-1] / s.iloc[-756] - 1), float(s.iloc[-1] / s.tail(252).max() - 1)
+        y5 = float(s.iloc[-1] / s.iloc[-1260] - 1) if len(s) >= 1260 else None
+        if y3 < 0.5 or (y5 is not None and y5 < 0.5) or not -0.60 <= z <= -0.15: continue
+        cik.append({"kod": k, "yil3": round(y3, 3), "yil5": None if y5 is None else round(y5, 3), "zirve": round(z, 4),
+                    "ay": round(float(s.iloc[-1] / s.iloc[-22] - 1), 4), "karar": "AL" if _toparlandi(s) else "BEKLE"})
+    # Yıllık getirisi yüksek olan önce; 5 yıl varsa onun yıllık karşılığıyla ortalanır
+    g = lambda a: ((1 + a["yil3"]) ** (1 / 3) + ((1 + a["yil5"]) ** .2 if a["yil5"] is not None else (1 + a["yil3"]) ** (1 / 3))) / 2
+    return sorted(cik, key=lambda a: -g(a))[:adet]
+
+def yenilikciler(P, adet=6):
+    """Küçük yenilikçilerde yalnız yükselişe geçenler AL alır; sıralama son 3 aylık güce göredir."""
+    cik = []
+    for k in P:
+        s = P[k].dropna()
+        if len(s) < 64 or s.index[-1] != P.index[-1]: continue
+        cik.append({"kod": k, "ay3": round(float(s.iloc[-1] / s.iloc[-64] - 1), 4), "ay": round(float(s.iloc[-1] / s.iloc[-22] - 1), 4),
+                    "zirve": round(float(s.iloc[-1] / s.tail(252).max() - 1), 4), "oynak": round(float(s.pct_change().tail(60).std()), 4),
+                    "karar": "AL" if _toparlandi(s) and s.iloc[-1] > s.tail(50).mean() else "BEKLE"})
+    return sorted(cik, key=lambda a: (a["karar"] != "AL", -a["ay3"]))[:adet]

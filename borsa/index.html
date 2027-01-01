@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Borsa Tahmin</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0b0c0f">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="ikon-192.png">
+<style>
+:root{color-scheme:dark;--z:#0b0c0f;--k:#15171b;--k2:#1f2228;--c:#24262c;--y:#f4f5f7;--s:#9a9fa9;--g:#2fd180;--r:#ff6470;--a:#f5be4f;--m:#5b8cff}
+*{box-sizing:border-box}html{background:var(--z)}
+body{margin:0 auto;max-width:520px;background:var(--z);color:var(--y);font:15px/1.4 system-ui,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+p,h1,h2{margin:0}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--m);outline-offset:2px}
+main{padding:14px 18px}.sol{color:var(--s);font-size:13px}.kal{font-weight:600}.ye{color:var(--g)}.ki{color:var(--r)}.sa{color:var(--a)}
+.ust{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.czd{background:var(--k2);border-radius:18px;padding:8px 14px;font-size:14px;font-weight:600;min-height:40px;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yuv{width:40px;height:40px;border-radius:50%;background:var(--k2);display:grid;place-items:center}
+.dev{font-size:36px;font-weight:700;letter-spacing:-.5px;line-height:1.2}h1{font-size:24px;margin-bottom:14px}h2{font-size:17px;margin:22px 0 8px}
+svg.gr{display:block;width:100%;margin:12px 0 4px;touch-action:pan-y}
+.arl{display:flex;justify-content:space-between;margin:6px 0 16px}.arl button{font-size:13px;color:var(--s);padding:8px 13px;border-radius:16px;min-height:36px}.arl .on{background:var(--c);color:var(--y)}
+.krt{background:var(--k);border-radius:18px;padding:14px 16px;margin-bottom:12px}.str{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bol{display:flex;height:12px;gap:3px;margin:12px 0}.bol i{border-radius:4px;min-width:3px}
+.sat{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #1c1e23;width:100%;text-align:left}.sat:last-child{border:0}.sat .o{flex:1;min-width:0}.sat .o p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sat .u{text-align:right;flex:none}
+.log{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;color:#0b0c0f;flex:none}
+.et{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:4px 9px;white-space:nowrap;background:var(--c);color:#d5d8de}.et.g{background:#12352a;color:var(--g)}.et.r{background:#3b1b21;color:#ff7c86}.et.a{background:#3a2e16;color:var(--a)}
+.dort{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-top:12px}.dort div{background:var(--k2);border-radius:12px;padding:9px 2px}
+.btn{display:block;width:100%;min-height:50px;border-radius:25px;background:var(--y);color:#0b0c0f;font-weight:700;margin-top:12px}.btn.iki{background:var(--c);color:var(--y)}.btn.teh{background:#3b1b21;color:#ff7c86}.btn:disabled{opacity:.4}
+.cift{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kcp{padding:8px 14px;border-radius:16px;background:var(--c);font-size:13px;font-weight:600;min-height:36px}.kcp.on{background:var(--y);color:#0b0c0f}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;display:flex;background:#111317;border-top:1px solid var(--k2);padding-bottom:env(safe-area-inset-bottom);z-index:2}
+nav button{flex:1;min-height:62px;color:var(--s);font-size:12px;position:relative}nav .on{color:#fff;font-weight:700}svg.ik{display:block;margin:0 auto 4px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.yuv svg.ik{margin:0}
+.nok{position:absolute;top:8px;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:var(--r)}
+dialog{border:0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));margin:auto auto 0;width:100%;max-width:520px;max-height:88dvh;overflow:auto;background:#121418;color:var(--y);border-radius:24px 24px 0 0}dialog::backdrop{background:#000a}
+label{display:block;margin-top:14px;color:var(--s);font-size:13px}input,select,textarea{width:100%;min-height:48px;background:var(--k2);border:1px solid #2c3038;border-radius:12px;padding:10px 12px;margin-top:5px;font-size:16px}textarea{min-height:90px;font-size:12px;word-break:break-all}
+.hat{color:var(--r);min-height:20px;font-size:14px;margin-top:8px}a{color:#8fb0ff}.cbk{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:13px}.cbk .y{flex:1;height:10px;position:relative}.cbk .y i{position:absolute;top:0;bottom:0;border-radius:4px}
+</style></head><body>
+<main id="ic"><p class="sol">Yükleniyor…</p></main>
+<nav id="nv"></nav><dialog id="dl"></dialog>
+<script src="cuzdan.js"></script>
+<script>
+"use strict";
+const YEREL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const KAYNAK = YEREL ? "veri/" : "https://raw.githubusercontent.com/mceneli/mceneli.github.io/borsa-veri/";
+const C = Cuzdan, AD = { NDX: "NASDAQ 100", XU: "BIST 100", GOLD: "Altın", FON: "Para piyasası fonu", BTC: "Bitcoin", ETH: "Ethereum" };
+const RENK = { NDX: "#5b8cff", XU: "#ff7c86", GOLD: "#f5be4f", FON: "#8a93a3", BTC: "#ff9f43", ETH: "#b79cff" }, KISA = { NDX: "N", XU: "B", GOLD: "Au", FON: "₺", BTC: "₿", ETH: "Ξ" };
+const IK = { ev: "M4 11l8-7 8 7v9H4z", tah: "M4 17l5-6 4 3 7-9", hab: "M5 4h14v16H5zM9 9h6M9 13h6", uya: "M6 17V11a6 6 0 0112 0v6zM10 20h4", ayar: "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 104 0 2 2 0 00-4 0M6 17a2 2 0 104 0 2 2 0 00-4 0" };
+let V, F, D = { sira: [], secili: null, birim: "$", aralik: 30, gorulen: "" }, sayfa = "ev";
+
+// ---- yardımcılar: metinler her zaman textContent ile yazılır ----
+function h(t, o, ...c) {
+  const e = document.createElement(t);
+  for (const [k, v] of Object.entries(o || {})) if (v != null && v !== false) k === "cls" ? e.className = v : k === "on" ? e.addEventListener("click", v) : k === "st" ? e.style.cssText = v : e.setAttribute(k, v === true ? "" : v);
+  e.append(...c.flat().filter(x => x != null && x !== false)); return e;
+}
+function svg(t, o, ...c) { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const k in o) e.setAttribute(k, o[k]); e.append(...c); return e; }
+const ik = d => svg("svg", { viewBox: "0 0 24 24", class: "ik", "aria-hidden": "true" }, svg("path", { d }));
+const say = (x, b = 2) => x.toLocaleString("tr-TR", { minimumFractionDigits: b, maximumFractionDigits: b });
+const kur = () => C.son(F, "TRY");
+const para = (x, b) => { const t = D.birim === "₺", y = t ? x * kur() : x; return say(y, b ?? (Math.abs(y) >= 100000 ? 0 : 2)) + " " + D.birim; };
+const isr = x => x > 0 ? "+" : x < 0 ? "-" : "", yz = (x, b = 1) => isr(+(x * 100).toFixed(b)) + "%" + say(Math.abs(x * 100), b), pr = x => (x > 0 ? "+" : "") + para(x), rk = x => x > 0 ? "ye" : x < 0 ? "ki" : "sol";
+const tarih = s => new Date(s.length > 10 ? s : s + "T12:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+const ad = k => { const t = C.seri(k), x = k.split("@")[1]; return (t[1] === ":" ? (F.adlar[t] || t.slice(2)) : AD[t]) + (x ? " " + x + "x" : ""); };
+const et = (t, s) => h("span", { cls: "et " + (s ?? ({ AL: "g", ARTIR: "g", "HİSSELERE BAK": "g", SAT: "r", "YARISINI SAT": "r", AZALT: "r", BEKLE: "a", HAZIRLAN: "a", DİKKAT: "a", "UZAK DUR": "r" }[t] || "")) }, t);
+const logo = k => h("span", { cls: "log", st: `background:${RENK[C.seri(k)] || (k[0] === "B" ? "#ff7c86" : "#5b8cff")}` }, KISA[C.seri(k)] || C.seri(k).slice(2, 5));
+const krt = (...c) => h("div", { cls: "krt" }, ...c), sol = (...c) => h("p", { cls: "sol" }, ...c), str = (...c) => h("div", { cls: "str" }, ...c), kal = t => h("span", { cls: "kal" }, t);
+const sayiOku = s => { s = String(s).trim().replace(/\s/g, ""); if (s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ""); const x = Number(s); return s && isFinite(x) ? x : NaN; };
+
+// ---- saklama ----
+const cz = () => D.sira.find(c => c.id === D.secili);
+function kaydet() { try { localStorage.setItem("borsa1", JSON.stringify(D)); } catch (e) { } }
+function gecerli(c) { return c && typeof c.ad === "string" && isFinite(c.nakit) && isFinite(c.baslangic) && c.v && typeof c.v === "object" && Array.isArray(c.iz) && Array.isArray(c.islem) && Object.values(c.v).every(x => isFinite(x.u) && isFinite(x.b) && isFinite(x.m)); }
+function degisti() { C.izle(F, cz()); kaydet(); ciz(); }
+
+// ---- pencere ----
+const dl = document.getElementById("dl");
+function pencere(...c) { dl.replaceChildren(...c.flat().filter(Boolean)); if (!dl.open) dl.showModal(); dl.scrollTop = 0; }
+const kapat = () => dl.close(); dl.addEventListener("click", e => { if (e.target === dl && cz()) kapat(); }); dl.addEventListener("cancel", e => { if (!cz()) e.preventDefault(); });
+const btn = (t, on, s = "") => h("button", { cls: "btn " + s, on }, t);
+
+function yeniCuzdan(ilk) {
+  const a = h("input", { maxlength: 24, placeholder: "Örneğin adın", autocomplete: "off" }), p = h("input", { inputmode: "decimal", value: "10.000" }), b = h("select", {}, h("option", { value: "$" }, "Dolar ($)"), h("option", { value: "₺" }, "Lira (₺)")), hat = h("p", { cls: "hat", role: "alert" });
+  pencere(h("h1", {}, ilk ? "Sanal cüzdanını aç" : "Yeni cüzdan"), sol("Gerçek para kullanılmaz. Cüzdan yalnız bu telefonda saklanır, başkası göremez."),
+    h("label", {}, "Cüzdan adı", a), h("div", { cls: "cift" }, h("label", {}, "Sanal para", p), h("label", {}, "Para birimi", b)), hat,
+    btn("Cüzdanı aç", () => {
+      const t = sayiOku(p.value), d = b.value === "₺" ? t / kur() : t; if (!a.value.trim()) return hat.textContent = "Bir ad yaz."; if (!(d >= 10) || d > 1e9) return hat.textContent = "Tutar en az 10 dolar değerinde olmalı.";
+      const c = C.yeni(a.value.trim(), d); D.sira.push(c); D.secili = c.id; D.birim = b.value; C.guncelle(F, c); kaydet(); kapat(); git("ev");
+    }), ilk ? btn("Yedek koddan aç", yedekAc, "iki") : btn("Vazgeç", kapat, "iki"));
+}
+function yedekAc() {
+  const t = h("textarea", { "aria-label": "Yedek kod" }), hat = h("p", { cls: "hat", role: "alert" });
+  pencere(h("h1", {}, "Yedekten aç"), sol("Eski telefonunda kopyaladığın kodu yapıştır."), t, hat, btn("Aç", () => {
+    try {
+      const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.value.trim()), x => x.charCodeAt(0)))); if (!gecerli(c)) throw 0;
+      c.id = C.yeni("", 0).id; D.sira.push(c); D.secili = c.id; C.guncelle(F, c); kaydet(); kapat(); git("ev");
+    } catch (e) { hat.textContent = "Bu kod okunamadı. Tamamını kopyaladığından emin ol."; }
+  }), btn("Geri", () => cz() ? cuzdanlar() : yeniCuzdan(true), "iki"));
+}
+function cuzdanlar() {
+  pencere(h("h1", {}, "Cüzdanlar"), D.sira.map(c => h("button", { cls: "sat", on: () => { D.secili = c.id; kaydet(); kapat(); git("ev"); } }, h("span", { cls: "o" }, h("p", { cls: "kal" }, c.ad), sol(para(C.deger(F, c)))), c.id === D.secili && et("Açık", "g"))),
+    btn("Yeni cüzdan", () => yeniCuzdan(false)), btn("Yedekten aç", yedekAc, "iki"), h("p", { cls: "sol", st: "margin-top:14px" }, "Arkadaşın kendi telefonunda aynı adresi açarsa kendi cüzdanını kurar. Cüzdanlar birbirini görmez."),
+    navigator.share && btn("Uygulamayı arkadaşına gönder", () => navigator.share({ title: "Borsa Tahmin", url: location.origin + location.pathname }).catch(() => { }), "iki"));
+}
+function ayarlar() {
+  const c = cz(), a = h("input", { inputmode: "decimal", value: say(c.komAbd) }), b = h("input", { inputmode: "decimal", value: say(c.komBist) }), hat = h("p", { cls: "hat", role: "alert" });
+  const brm = h("div", { cls: "cift", st: "margin-top:8px" }, ["$", "₺"].map(x => h("button", { cls: "kcp" + (D.birim === x ? " on" : ""), on: () => { D.birim = x; kaydet(); ciz(); ayarlar(); } }, x === "$" ? "Dolar" : "Lira")));
+  pencere(h("h1", {}, "Ayarlar"), sol("Gösterilen para birimi"), brm,
+    h("div", { cls: "cift" }, h("label", {}, "ABD işlem komisyonu ($)", a), h("label", {}, "BIST işlem komisyonu ($)", b)), sol("Midas uygulamasındaki güncel komisyonları yaz. 1,50 $ internetteki bir kaynaktan alındı, BIST için 0 varsayıldı."), hat,
+    btn("Kaydet", () => { const x = sayiOku(a.value), y = sayiOku(b.value); if (!(x >= 0 && y >= 0)) return hat.textContent = "Geçerli bir sayı yaz."; c.komAbd = x; c.komBist = y; degisti(); kapat(); }),
+    btn("Yedek kodu kopyala", async e => { const k = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(c)))); try { await navigator.clipboard.writeText(k); e.target.textContent = "Kopyalandı"; } catch (_) { pencere(h("h1", {}, "Yedek kod"), sol("Hepsini seçip kopyala."), h("textarea", { readonly: true }, k), btn("Kapat", kapat, "iki")); } }, "iki"),
+    btn("Bu cüzdanı sil", () => pencere(h("h1", {}, "“" + c.ad + "” silinsin mi?"), sol("Yedek kodun yoksa geri getirilemez."), btn("Evet, sil", () => { D.sira = D.sira.filter(x => x !== c); D.secili = D.sira[0]?.id || null; kaydet(); kapat(); D.secili ? git("ev") : yeniCuzdan(true); }, "teh"), btn("Vazgeç", kapat, "iki")), "teh"),
+    h("p", { cls: "sol", st: "margin-top:16px" }, "Tahminler yatırım tavsiyesi değildir, yanılabilir. Veri günde bir kez yenilenir; işlemler son kapanış fiyatıyla yapılır. Fon getirisi faizden hesaplanan yaklaşık değerdir."));
+}
+function varlik(k) {
+  const c = cz(), x = c.v[k], p = C.son(F, k), g = gunDeg(k), d = x ? C.deger1(F, k, x) : 0, t = C.seri(k);
+  const tr = k.startsWith("B:"); const kal2 = +(k.split("@")[1] || 1);
+  pencere(str(h("h1", { st: "margin:0" }, ad(k)), logo(k)), h("p", { cls: "sol", st: "margin:6px 0 12px" }, "Son fiyat " + (tr ? say(p * kur()) + " ₺" : t === "FON" ? "yaklaşık hesap" : t === "XU" ? say(V.bist.fiyat, 0) + " puan" : say(p) + (t === "NDX" ? " puan" : " $")) + (g != null ? ", son gün " + yz(g) : "")), grafik(F.s[t].map((y, i) => [F.gunler[i], y]).filter(a => a[1] != null), 90),
+    sol("Son 1 yıl, dolar bazında " + yz(p / F.s[t].find(y => y != null) - 1)),
+    x && krt(str(h("span", {}, "Cüzdanındaki değer"), kal(para(d))), str(h("span", {}, "Kâr / zarar"), h("span", { cls: "kal " + rk(d - x.m) }, pr(d - x.m) + " (" + yz(d / x.m - 1) + ")")), kal2 > 1 && h("p", { cls: "sol", st: "margin-top:8px" }, "Borçla alındı: fiyat alış anından yaklaşık %" + Math.round(100 / kal2) + " düşerse bu para sıfırlanır.")),
+    btn("Al", () => alPencere(k)), x && h("div", { cls: "cift" }, btn("Yarısını sat", () => satis(k, .5), "iki"), btn("Hepsini sat", () => satis(k, 1), "teh")), btn("Kapat", kapat, "iki"));
+}
+function satis(k, o) { const e = C.sat(F, cz(), k, o); if (e) return; degisti(); kapat(); }
+function alPencere(k0) {
+  const c = cz(); let k = C.seri(k0), x = +(k0.split("@")[1] || (k === "BTC" || k === "ETH" ? 2 : 1)); const t = h("input", { inputmode: "decimal", placeholder: "0" }), hat = h("p", { cls: "hat", role: "alert" }), not = h("p", { cls: "sol" }), kripto = k === "BTC" || k === "ETH", kd = h("div", { cls: "cift", st: "grid-template-columns:repeat(3,1fr);margin-top:14px" });
+  const tam = () => x > 1 ? k + "@" + x : k, ciz2 = () => { kd.replaceChildren(...(kripto ? [1, 2, 3].map(y => h("button", { cls: "kcp" + (x === y ? " on" : ""), on: () => { x = y; ciz2(); } }, y + "x")) : [])); const n = C.komisyon(c, k); not.textContent = "Kullanılabilir nakit " + para(c.nakit) + ". Komisyon " + (n ? para(n) : "yok") + "." + (x > 1 ? ` Fiyat %${Math.round(100 / x)} düşerse bu paranın tamamı gider.` : ""); };
+  ciz2(); const u = kripto && V[k.toLowerCase()].karar !== "AL" && V[k.toLowerCase()].karar !== "TUT" ? krt(str(kal("Uygulamanın kararı"), et(V[k.toLowerCase()].karar)), sol(V[k.toLowerCase()].neden)) : null;
+  pencere(h("h1", {}, ad(k) + " al"), u, kripto && sol("Kaldıraç"), kripto && kd, h("label", {}, "Tutar (" + D.birim + ")", t), h("div", { cls: "cift", st: "grid-template-columns:repeat(4,1fr);margin:10px 0" }, [.1, .25, .5, 1].map(o => h("button", { cls: "kcp", on: () => { const y = Math.floor(c.nakit * o * (D.birim === "₺" ? kur() : 1) * 100) / 100; t.value = say(y); } }, o === 1 ? "Hepsi" : "%" + o * 100))), not, hat,
+    btn("Sanal olarak al", () => { const y = sayiOku(t.value), d = Math.min(D.birim === "₺" ? y / kur() : y); const e = isNaN(y) ? "Bir tutar yaz." : C.al(F, c, tam(), d); if (e) return hat.textContent = e; degisti(); kapat(); git("ev"); }), btn("Vazgeç", kapat, "iki"));
+}
+function ara() {
+  const q = h("input", { placeholder: "Hisse ara: THYAO, Aselsan, NVDA", "aria-label": "Hisse ara", autocomplete: "off" }), l = h("div", {}), hep = ["NDX", "XU", "GOLD", "FON", "BTC", "ETH", ...Object.keys(F.s).filter(k => k[1] === ":")], duz = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i");
+  const ciz2 = () => { const a = duz(q.value.trim()); l.replaceChildren(...hep.filter(k => C.son(F, k) != null && (!a || duz(k.slice(2) + " " + ad(k)).includes(a) || duz(ad(k)).includes(a))).slice(0, a ? 30 : 16).map(k => h("button", { cls: "sat", on: () => varlik(k) }, logo(k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(k)), sol(k[0] === "B" && k[1] === ":" ? "BIST " + k.slice(2) : k[1] === ":" ? "ABD " + k.slice(2) : "")), h("span", { cls: "u " + rk(gunDeg(k)) }, gunDeg(k) == null ? "" : yz(gunDeg(k)))))); if (!l.children.length) l.append(sol("Bulunamadı. BIST 100, NASDAQ 100 ve yenilikçi şirketler var.")); };
+  q.addEventListener("input", ciz2); ciz2(); pencere(h("h1", {}, "Varlık seç"), q, l, btn("Kapat", kapat, "iki"));
+}
+const gunDeg = k => { const s = F.s[C.seri(k)].filter(x => x != null); return s.length > 1 ? s[s.length - 1] / s[s.length - 2] - 1 : null; };
+
+// ---- çizgi grafik: dokununca o günün değeri ----
+function grafik(n, y = 110, ust) {
+  if (n.length < 2) n = [n[0] || ["", 0], n[0] || ["", 0]];
+  const W = 340, d = n.map(a => a[1]), a = Math.min(...d), b = Math.max(...d), o = b - a || 1, X = i => 4 + i / (n.length - 1) * (W - 8), Y = v => b === a ? y / 2 : 8 + (b - v) / o * (y - 16), r = d[d.length - 1] >= d[0] ? "#2fd180" : "#ff6470";
+  const nk = svg("circle", { r: 4, fill: r, cx: X(n.length - 1), cy: Y(d[d.length - 1]) }), s = svg("svg", { viewBox: `0 0 ${W} ${y}`, class: "gr", role: "img", "aria-label": "Değer grafiği, " + (d[d.length - 1] >= d[0] ? "yükseldi" : "düştü") }, svg("path", { d: n.map((z, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(z[1]).toFixed(1)).join(""), fill: "none", stroke: r, "stroke-width": 2.5, "stroke-linejoin": "round" }), nk);
+  if (ust) { const g = e => { const k = s.getBoundingClientRect(), i = Math.max(0, Math.min(n.length - 1, Math.round((e.clientX - k.left) / k.width * (n.length - 1)))); nk.setAttribute("cx", X(i)); nk.setAttribute("cy", Y(d[i])); ust(n[i]); }, bt = () => { nk.setAttribute("cx", X(n.length - 1)); nk.setAttribute("cy", Y(d[d.length - 1])); ust(null); }; s.addEventListener("pointerdown", g); s.addEventListener("pointermove", g); for (const x of ["pointerup", "pointerleave", "pointercancel"]) s.addEventListener(x, bt); }
+  return s;
+}
+function macdCiz(d) {
+  const b = d.cubuklar, m = Math.max(...b.map(x => Math.abs(x.h))) || 1, w = 340 / b.length, y0 = 45;
+  return h("div", {}, svg("svg", { viewBox: "0 0 340 90", class: "gr", role: "img", "aria-label": "Aylık MACD çubukları" }, ...b.map((x, i) => { const u = Math.max(1, Math.abs(x.h) / m * 42); return svg("rect", { x: i * w + 1.5, width: w - 3, y: x.h > 0 ? y0 - u : y0, height: u, rx: 2, fill: x.h > 0 ? "#2fd180" : "#ff6470", opacity: x.tamam ? 1 : .45 }); })),
+    str(sol(ayAd(b[0].ay)), sol("soluk çubuk: bu ay, bitmedi"), sol(ayAd(b[b.length - 1].ay))));
+}
+const ayAd = s => new Date(s + "-15").toLocaleDateString("tr-TR", { month: "short", year: "numeric" });
+
+// ---- cüzdana özel uyarılar ----
+function elimde() {
+  const c = cz(); return V.hareketler.map(a => ({ ...a, k: (a.borsa === "BIST" ? "B:" : "N:") + a.kod })).filter(a => c.v[a.k]).map(a => { const x = c.v[a.k], d = C.deger1(F, a.k, x); return { ...a, d, kar: d - x.m - C.komisyon(c, a.k) }; });
+}
+const izler = () => V.zaman + elimde().map(a => a.k).join();
+
+const hisSat = (o, alt) => h("button", { cls: "sat", on: () => varlik("N:" + o.kod) }, logo("N:" + o.kod), h("span", { cls: "o" }, h("p", { cls: "kal" }, o.ad), sol(o.kod + " · " + o.alan), h("p", { cls: "sol", st: "white-space:normal" }, alt), o.haber && h("p", { cls: "sol", st: "white-space:normal" }, "Haber: " + o.haber)), et(o.karar));
+
+// ---- sayfalar ----
+const S = {
+  ev() {
+    const c = cz(), d = C.deger(F, c), e = C.emirler(F, c, V.dagilim.hedef), w = V.dagilim.hedef, buyuk = h("p", { cls: "dev" }, para(d)), alt = h("p", { cls: "kal" });
+    const iz = D.aralik ? c.iz.filter(z => (Date.parse(F.gunler.at(-1)) - Date.parse(z[0])) / 864e5 <= D.aralik) : c.iz, ilk = iz.length > 1 && iz.length < c.iz.length ? iz[0][1] : c.baslangic, far = d - ilk;
+    const altYaz = z => { if (z) { buyuk.textContent = para(z[1]); alt.className = "sol"; alt.textContent = tarih(z[0]); } else { buyuk.textContent = para(d); alt.className = "kal " + rk(Math.abs(far) < .005 ? 0 : far); alt.textContent = pr(far) + " (" + yz(far / ilk, 2) + ")"; } }; altYaz();
+    const say2 = elimde();
+    return [h("div", { cls: "ust" }, h("button", { cls: "czd", on: cuzdanlar }, c.ad + " ▾"), h("button", { cls: "yuv", on: ayarlar, "aria-label": "Ayarlar" }, ik(IK.ayar))), sol("Sanal portföyüm"), buyuk, alt,
+      c.iz.length > 1 ? grafik([...(iz.length > 1 ? iz : c.iz.slice(-2))], 110, altYaz) : h("p", { cls: "sol", st: "margin:14px 0" }, "Grafik yarınki veriyle başlayacak."),
+      c.iz.length > 1 && h("div", { cls: "arl" }, [[7, "1H"], [30, "1A"], [91, "3A"], [365, "1Y"], [0, "Tümü"]].map(([g, t]) => h("button", { cls: D.aralik === g ? "on" : "", on: () => { D.aralik = g; kaydet(); ciz(); } }, t))),
+      say2.map(a => krt(str(kal(a.ad + " " + yz(a.gun)), et(a.gun > 0 ? "YARISINI SAT" : "DİKKAT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Uyarılar sayfasında ayrıntısı var."))),
+      e.length ? krt(str(kal("Bugün yapman gereken"), sol(tarih(V.zaman))), e.map(a => h("div", { cls: "sat" }, logo(a.k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(a.k)), sol(para(a.d) + (C.komisyon(c, a.k) ? ", komisyon " + para(C.komisyon(c, a.k)) : ""))), et(a.y))), btn("Hepsini sanal olarak uygula", () => { const x = C.uygula(F, c, e); degisti(); if (x) pencere(h("h1", {}, "Tamamlanamadı"), sol(x), btn("Kapat", kapat)); }))
+        : krt(str(kal("Bugün işlem yok"), et("TUT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Cüzdanın önerilen dağılıma yakın.")),
+      krt(str(kal("Paranı şöyle böl"), sol("Öneri")), h("div", { cls: "bol" }, Object.entries(w).filter(a => a[1]).map(([k, v]) => h("i", { st: `flex:${v};background:${RENK[k]}` }))), sol(Object.entries(w).filter(a => a[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => AD[k] + " %" + v).join(" · ")), !w.BTC && h("p", { cls: "sol", st: "margin-top:6px" }, "Bitcoin AL verirse fondan %5 oraya geçer.")),
+      h("h2", {}, "Varlıklarım"), h("div", {}, Object.entries(c.v).map(([k, x]) => [k, C.deger1(F, k, x), x]).sort((a, b) => b[1] - a[1]).map(([k, y, x]) => h("button", { cls: "sat", on: () => varlik(k) }, logo(k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(k)), sol("Portföyün %" + say(y / d * 100, 0))), h("span", { cls: "u" }, h("p", { cls: "kal" }, para(y)), h("p", { cls: rk(y - x.m), st: "font-size:13px" }, yz(y / x.m - 1)))))),
+      h("div", { cls: "sat" }, h("span", { cls: "log", st: "background:#d5d8de" }, D.birim), h("span", { cls: "o" }, h("p", { cls: "kal" }, "Nakit")), h("span", { cls: "u kal" }, para(c.nakit))), btn("Varlık al", ara, "iki"),
+      c.islem.length > 0 && h("h2", {}, "Son işlemler"), c.islem.slice(0, 8).map(i => h("div", { cls: "sat" }, h("span", { cls: "o" }, h("p", {}, ad(i.k)), sol(tarih(i.t) + (i.kar != null ? ", sonuç " + pr(i.kar) : ""))), h("span", { cls: "u" }, et(i.y), sol(para(i.d)))))];
+  },
+  tah() {
+    const t = V.tahmin, b = V.bist, n = V.ndx, VA = { gun: "Günlük", hafta: "Haftalık", ay: "Aylık", yil: "Yıllık" }, W = V.dagilim.hedef, ek = V.haber.genel && V.haber.genel.NDX;
+    const yil = ["NDX", "XU", "GOLD", "FON", "BTC", "ETH"].map(k => { const s = F.s[k].filter(x => x != null); return [k, s[s.length - 1] / s[0] - 1]; }).sort((a, c) => c[1] - a[1]), mx = Math.max(...yil.map(a => Math.abs(a[1])));
+    const krp = (k, a, x) => krt(str(kal(a), et(x.karar)), macdCiz(x), h("p", { st: "margin-top:8px" }, x.neden), x.derinlik < 0 && sol("Kırmızının en derin noktası fiyatın %" + say(-x.derinlik, 1) + "'i. " + (k === "BTC" ? "Bitcoin'in 2015, 2019 ve 2022 diplerinde bu %21 ile %24 arasındaydı, yani " + (-x.derinlik < 18 ? "daha o seviyede değil." : "o seviyelere geldi.") : "2018 ve 2022 diplerinde %64 ve %23 idi.")));
+    return [h("h1", {}, "Tahmin"),
+      krt(str(kal("NASDAQ 100"), et("Hedef %" + W.NDX, "g")), sol("Yükselme ihtimali"), h("div", { cls: "dort" }, Object.keys(VA).map(k => h("div", {}, h("p", { cls: "kal" }, "%" + say(t.p[k] * 100, 0)), sol(VA[k])))),
+        h("p", { cls: "sol", st: "margin-top:12px" }, `Zirvesinden ${yz(n.zirve, 0)}, 200 günlük ortalamasından ${yz(n.ort200, 0)} uzakta. ABD 10 yıllık faizi %${say(n.faiz10, 1)}.` + (ek ? ` Bugünkü haberler ${ek > 0 ? "olumlu" : "olumsuz"} sayıldı.` : ""))),
+      krt(kal("Tahmin ne kadar tutuyor?"), h("p", { cls: "sol", st: "margin:4px 0 8px" }, "2005'ten beri denendi. Hep “yükselir” demek de neredeyse aynı sonucu verdi, yani model geleceği bilmiyor."), Object.keys(VA).map(k => str(h("span", {}, VA[k]), h("span", {}, "%" + say(t.sinav[k].isabet * 100, 0) + " ", h("span", { cls: "sol" }, "(hep yükselir: %" + say(t.sinav[k].hep_yukselir * 100, 0) + ")")))),
+        h("p", { cls: "sol", st: "margin-top:8px" }, t.canli.gun.n ? `Uygulama açıldığından beri günlük ${t.canli.gun.n} tahminin %${say(t.canli.gun.isabet * 100, 0)}'i tuttu.` : "Canlı karne ilk günlük sonuçla başlayacak.")),
+      krt(kal("Güçlü ama düşmüş NASDAQ hisseleri"), h("p", { cls: "sol", st: "margin-top:4px" }, "3-5 yılda çok kazandırmış, son 1 yıldaki zirvesinden en az %15 düşmüş teknoloji ve çip hisseleri."), V.guclu.length ? V.guclu.map(o => hisSat(o, `3 yıl ${yz(o.yil3, 0)}, zirveden ${yz(o.zirve, 0)}`)) : sol("Bugün bu koşula uyan yok."), h("p", { cls: "sol", st: "margin-top:8px" }, "AL: düşüş durmuş, hisse son 1 ayda toparlanmış. Geçmiş denemede bu seçim aynı listedeki hisselerin ortalamasını belirgin geçemedi; NASDAQ payının en çok üçte birini ayır.")),
+      krt(str(kal("Yenilikçi küçük şirketler"), et("YÜKSEK RİSK", "r")), h("p", { cls: "sol", st: "margin-top:4px" }, "Rigetti gibi kuantum, çip, uzay, nükleer ve robot şirketleri; her gün yeni adlar da taranır."), V.yenilik.map(o => hisSat(o, `3 ay ${yz(o.ay3, 0)}, zirveden ${yz(o.zirve, 0)}, günde %${say(o.oynak * 100, 0)} oynar`)), h("p", { cls: "sol", st: "margin-top:8px" }, "Toplamı portföyün %2'sini geçmesin. Bu liste geçmişte denenmedi; paranın tamamı gidebilir.")),
+      krt(str(kal("BIST 100"), et("Hedef %" + W.XU, b.yukseliyor ? "g" : "")), h("p", { st: "margin-top:8px" }, `Dolar bazında 5 yıllık ortalamasının %${say(Math.abs(b.ort5_fark * 100), 0)} ${b.ort5_fark < 0 ? "altında" : "üstünde"}, zirvesinden ${yz(b.zirve_usd, 0)} (lira bazında ${yz(b.zirve_tl, 0)}).`),
+        h("p", { cls: "kal", st: "margin-top:10px" }, b.yukseliyor ? "Hızlı yükselebilecek hisseler" : "Endeks yükselişte değil, şimdi hisse alma"), !b.yukseliyor && sol("Yükseliş başlarsa ilk adaylar:"),
+        V.oneriler.map(o => h("button", { cls: "sat", on: () => varlik("B:" + o.kod) }, logo("B:" + o.kod), h("span", { cls: "o" }, h("p", { cls: "kal" }, o.ad), sol("Önceki 11 ay " + yz(o.yil, 0) + ", son ay " + yz(o.ay, 0))), et(b.yukseliyor ? "AL" : "BEKLE"))), sol("Liste, 12 aydır en güçlü yükselen hisselerden oluşur. Geçmiş denemede “çok düşmüş hisseyi al” kuralı daha kötü sonuç verdi.")),
+      V.cimento.length > 0 && krt(str(kal("Büyük deprem oldu"), et("DİKKAT")), sol(V.deprem.map(d => d.buyukluk + " büyüklüğünde, " + d.yer).join("; ") + ". İzlenecek çimento hisseleri: " + V.cimento.join(", ") + ". 2023'te ilk hafta ortalama %33 yükselip üç ayda çoğunu geri verdiler.")),
+      krp("BTC", "Bitcoin", V.btc), krp("ETH", "Ethereum", V.eth),
+      krt(str(kal("Altın"), et("Hedef %" + W.GOLD, V.altin.guclu ? "g" : "")), h("p", { st: "margin-top:8px" }, `Ons ${say(V.altin.fiyat, 0)} $, zirvesinden ${yz(V.altin.zirve, 0)}. 10 aylık ortalamasının ${V.altin.guclu ? "üstünde, payı artırıldı." : "altında. Üstüne çıkarsa payı %10 artar."}`)),
+      krt(str(kal("Para piyasası fonu"), et("Hedef %" + W.FON, "")), h("p", { st: "margin-top:8px" }, `Faiz bugünkü gibi kalırsa yılda yaklaşık net %${say(V.fon.net_yil * 100, 0)} (lira). Enflasyon %${say(V.fon.enflasyon, 0)}.`), (Date.now() - Date.parse(V.fon.tarih)) / 864e5 > 60 && h("p", { cls: "sa" }, "Faiz bilgisi " + tarih(V.fon.tarih) + " tarihli, güncellenmeli.")),
+      krt(kal("Son 1 yılda hangisi kazandırdı?"), h("p", { cls: "sol", st: "margin-bottom:8px" }, "Dolar bazında. Geçen yılın birincisi bu yılın da birincisi olacak demek değildir."), yil.map(([k, x]) => h("div", { cls: "cbk" }, h("span", { st: "width:92px" }, k === "FON" ? "Fon (yaklaşık)" : AD[k]), h("span", { cls: "y" }, h("i", { st: `left:${x < 0 ? 50 - Math.abs(x) / mx * 50 : 50}%;width:${Math.max(1, Math.abs(x) / mx * 50)}%;background:${x < 0 ? "#ff6470" : "#2fd180"}` })), h("span", { cls: "kal", st: "width:52px;text-align:right" }, yz(x, 0))))),
+      V.dagilim.nedenler.length > 0 && krt(kal("Bugünkü dağılım neden böyle?"), V.dagilim.nedenler.map(a => h("p", { cls: "sol", st: "margin-top:6px" }, `${AD[a.varlik]} +%${a.puan}: ${a.neden}`)))];
+  },
+  hab() {
+    const H = V.haber, E = { NDX: "NASDAQ", XU: "BIST", GOLD: "Altın", BTC: "Bitcoin" }, once = z => { const s = Math.round((Date.now() - Date.parse(z)) / 36e5); return s < 1 ? "az önce" : s < 24 ? s + " saat önce" : Math.round(s / 24) + " gün önce"; };
+    return [h("h1", {}, "Haberler"), H.durum === "anahtar yok" ? krt(kal("Gemini henüz bağlı değil"), sol("Başlıklar geliyor ama yorumlanmıyor ve tahmine etki etmiyor.")) : H.durum !== "tamam" && krt(kal("Gemini bugün yanıt vermedi"), sol("Başlıklar yorumlanmadan gösteriliyor, tahmine etki etmedi.")), H.ozet && krt(kal("Günün özeti"), h("p", { st: "margin-top:4px" }, H.ozet), h("p", { cls: "sol", st: "margin-top:6px" }, "Yapay zekâ yorumu, yanılabilir.")),
+      H.liste.map(a => krt(sol(a.konu + " · " + once(a.zaman)), h("p", { cls: "kal", st: "margin:4px 0 8px" }, a.ozet || a.baslik), a.etki && h("p", { st: "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px" }, Object.entries(a.etki).filter(x => x[1]).map(([k, v]) => et(E[k] + (v > 0 ? " olumlu" : " olumsuz"), v > 0 ? "g" : "r")), !Object.values(a.etki).some(Boolean) && et("Etkisi az")), /^https:\/\//.test(a.url) && h("a", { href: a.url, target: "_blank", rel: "noopener noreferrer", cls: "sol", st: "color:#8fb0ff" }, "Habere git"))), !H.liste.length && sol("Bugün haber alınamadı.")];
+  },
+  uya() {
+    const l = elimde(), c = cz(); D.gorulen = izler(); kaydet();
+    const disi = V.hareketler.filter(a => !l.some(b => b.kod === a.kod && b.borsa === a.borsa));
+    return [h("h1", {}, "Uyarılar"), h("h2", {}, "Elindekiler"), l.length ? l.map(a => krt(str(kal(a.ad + " " + yz(a.gun)), et(a.gun > 0 ? "YARISINI SAT" : "DİKKAT")), h("p", { cls: "sol", st: "margin-top:8px" }, `Normalde günde %${say(a.normal * 100, 1)} oynar. Satarsan komisyon sonrası ${a.kar >= 0 ? "kâr" : "zarar"} ${para(Math.abs(a.kar))}. ` + (a.gun > 0 ? "Böyle sıçramalardan sonra hisselerin çoğu piyasanın gerisinde kaldı ama birkaçı çok daha yükseldi; yarısını satmak ikisini dengeler." : "Nedenine bakmadan ekleme yapma.")), a.gun > 0 && btn("Yarısını sanal olarak sat", () => { C.sat(F, c, a.k, .5); degisti(); git("ev"); }))) : sol("Elindeki hisselerde olağandışı hareket yok."),
+      h("h2", {}, "Kararı değişenler"), V.uyarilar.length ? V.uyarilar.map(u => krt(str(kal(u.baslik), et(u.etiket)), h("p", { cls: "sol", st: "margin-top:8px" }, u.metin), sol(tarih(u.zaman)))) : sol("Henüz karar değişikliği yok."),
+      h("h2", {}, "Piyasada olağandışı hareket"), disi.length ? disi.slice(0, 12).map(a => h("button", { cls: "sat", on: () => varlik((a.borsa === "BIST" ? "B:" : "N:") + a.kod) }, h("span", { cls: "o" }, h("p", { cls: "kal" }, a.ad), sol(a.borsa + ", normalde günde %" + say(a.normal * 100, 1))), h("span", { cls: "u kal " + rk(a.gun) }, yz(a.gun)))) : sol("Son günde yok.")];
+  }
+};
+function ciz() {
+  if (!cz()) return yeniCuzdan(true);
+  const eski = (Date.now() - Date.parse(V.zaman)) / 864e5 > 2.5;
+  document.getElementById("ic").replaceChildren(...[eski && h("div", { cls: "krt sa" }, "Veri " + tarih(V.zaman) + " tarihinden beri yenilenmedi. Bu kararlara göre işlem yapma."), S[sayfa](), h("p", { cls: "sol", st: "margin-top:18px" }, "Son güncelleme " + new Date(V.zaman).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + ". Sanal para, yatırım tavsiyesi değildir.")].flat(3).filter(Boolean));
+  document.getElementById("nv").replaceChildren(...[["ev", "Portföy"], ["tah", "Tahmin"], ["hab", "Haberler"], ["uya", "Uyarılar"]].map(([k, t]) => h("button", { cls: k === sayfa ? "on" : "", "aria-current": k === sayfa ? "page" : null, on: () => git(k) }, ik(IK[k]), t, k === "uya" && D.gorulen !== izler() && (elimde().length > 0 || V.uyarilar.some(u => u.zaman === V.zaman)) && h("span", { cls: "nok" }))));
+}
+function git(s) { sayfa = s; ciz(); scrollTo(0, 0); }
+async function yukle() {
+  const al = async a => { const r = await fetch(KAYNAK + a + "?t=" + Math.floor(Date.now() / 6e5)); if (!r.ok) throw Error(r.status); return r.json(); };
+  [V, F] = await Promise.all([al("veri.json"), al("fiyat.json")]);
+}
+(async () => {
+  try { const x = JSON.parse(localStorage.getItem("borsa1")); if (x && Array.isArray(x.sira)) { D = { ...D, ...x }; D.sira = D.sira.filter(gecerli); if (!cz()) D.secili = D.sira[0]?.id || null; } } catch (e) { }
+  try { await yukle(); } catch (e) { document.getElementById("ic").replaceChildren(h("h1", {}, "Veri alınamadı"), sol("İnterneti kontrol edip yeniden dene. Cüzdanın güvende."), btn("Yeniden dene", () => location.reload())); return; }
+  for (const c of D.sira) C.guncelle(F, c); kaydet(); ciz(); navigator.storage?.persist?.();
+  if (!YEREL && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+  let sonY = Date.now(); document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && Date.now() - sonY > 36e5 && !dl.open) { sonY = Date.now(); try { await yukle(); for (const c of D.sira) C.guncelle(F, c); kaydet(); ciz(); } catch (e) { } } });
+})();
+</script></body></html>

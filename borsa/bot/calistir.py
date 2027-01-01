@@ -3,7 +3,7 @@ import sys, os, json, datetime as dt, urllib.request, pathlib
 import numpy as np, pandas as pd
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import veri, model, kurallar, haber
-from semboller import BIST, NDX, CIMENTO
+from semboller import BIST, NDX, CIMENTO, TEKNO, CIP, YENILIK
 
 KLASOR = pathlib.Path(__file__).parent
 AY = json.loads((KLASOR / "ayarlar.json").read_text("utf-8"))
@@ -57,9 +57,11 @@ def main(cikti):
     xu = kapanmis(veri.yahoo("XU100.IS"), 16); altin = veri.yahoo("GC=F"); kur = veri.yahoo("TRY=X")
     btcg, ethg = veri.yahoo("BTC-USD", 2), veri.yahoo("ETH-USD", 2)
     btc, eth = (kurallar.macd_karari(veri.aylik_kripto(c)) for c in ("BTC_USDT", "ETH_USDT"))
-    bh = veri.toplu([k + ".IS" for k in sorted(set(BIST) | set(CIMENTO))], 2); nh = veri.toplu(NDX, 2)
+    bh = veri.toplu([k + ".IS" for k in sorted(set(BIST) | set(CIMENTO))], 2); nh = veri.toplu(NDX, 5.2)
+    kesif = [k for k in veri.kesif() if k not in NDX and k not in YENILIK][:25]; yh = veri.toplu(list(YENILIK) + kesif, 2)
     if len(bh) < 60 or len(nh) < 60: raise SystemExit(f"eksik hisse verisi: BIST {len(bh)}, NASDAQ {len(nh)}")
-    B = pd.DataFrame({k[:-3]: kapanmis(s, 16) for k, s in bh.items()}).sort_index(); N = pd.DataFrame({k: kapanmis(s, 21) for k, s in nh.items()}).sort_index()
+    B = pd.DataFrame({k[:-3]: kapanmis(s, 16) for k, s in bh.items()}).sort_index(); N, Y = (pd.DataFrame({k: kapanmis(s, 21) for k, s in h.items()}).sort_index() for h in (nh, yh))
+    ABD_AD = {k: s.attrs["ad"].split(",")[0].replace(" Inc.", "").replace(" Corporation", "").replace(" Holdings", "")[:28] for h in (nh, yh) for k, s in h.items()}
 
     X = model.ozellikler(ndx, vix, tnx, irx); p, sinav = {}, {}
     for v, h in model.VADELER.items():
@@ -70,7 +72,14 @@ def main(cikti):
         p[v] = float(model.olasilik(X.values[:len(X) - h], y, X.values[-1:])[0]) if mb < tb else float(y.mean())
         sinav[v] = {"model": bool(mb < tb), "isabet": float(((t.p > .5) == t.y).mean()) if mb < tb else float(t.y.mean()), "hep_yukselir": float(t.y.mean()), "gun": len(t)}
 
-    bas = haber.basliklar(); yorum, gdurum = haber.yorumla(bas)
+    guclu = [{**a, "ad": ABD_AD[a["kod"]], "alan": "Çip ve donanım" if a["kod"] in CIP else "Teknoloji"} for a in kurallar.dusmus_gucluler(N[[k for k in N if k in TEKNO]])]
+    yenilik = [{**a, "ad": ABD_AD[a["kod"]], "alan": YENILIK.get(a["kod"], "Yeni keşif")} for a in kurallar.yenilikciler(Y)] if len(Y.columns) else []
+    bas = haber.basliklar(); yorum, gdurum = haber.yorumla(bas, haber.hisse_basliklari(guclu + yenilik) if os.environ.get("GEMINI_API_KEY") else None)
+    for a in guclu + yenilik:
+        y = (yorum or {}).get("hisseler", {}).get(a["kod"])
+        if y:
+            a["haber"] = y["neden"]
+            if y["bozulma"]: a["karar"] = "UZAK DUR"
     ek = (yorum or {}).get("genel", {}).get("NDX", 0)
     ham = dict(p)
     for v, k in (("gun", .01), ("hafta", .01), ("ay", .0075)): p[v] = min(.9, max(.1, p[v] + k * ek))
@@ -82,7 +91,7 @@ def main(cikti):
                                 enflasyon=AY["yillik_enflasyon"], savas=bool(yorum and yorum["savas"]), secim=secim)
     dep = deprem()
     hareket = [{**a, "ad": BIST.get(a["kod"], a["kod"]), "borsa": "BIST"} for a in kurallar.olagandisi(B)] + \
-              [{**a, "ad": a["kod"], "borsa": "NASDAQ"} for a in kurallar.olagandisi(N)]
+              [{**a, "ad": ABD_AD[a["kod"]], "borsa": "NASDAQ"} for a in kurallar.olagandisi(N) + kurallar.olagandisi(Y)]
     oneri = [{**a, "ad": BIST[a["kod"]]} for a in kurallar.hisse_onerileri(B[[k for k in BIST if k in B]])]
 
     gun = ndx.index[-1].strftime("%Y-%m-%d")
@@ -112,7 +121,7 @@ def main(cikti):
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},
            "btc": btc, "eth": eth, "fon": {"faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
-           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "hareketler": hareket,
+           "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "hareketler": hareket,
            "deprem": dep, "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
            "haber": {"durum": gdurum, "ozet": (yorum or {}).get("ozet", ""), "model": (yorum or {}).get("model"), "genel": (yorum or {}).get("genel"),
                      "liste": yorum["haberler"] if yorum else [{**b, "ozet": "", "etki": None} for b in bas if b["konu"]][::3][:12]}}
@@ -123,8 +132,9 @@ def main(cikti):
     k_ = dol(kur); S = {"NDX": dol(ndx), "XU": dol(xu) / k_, "GOLD": dol(altin), "FON": fon_endeksi(G) / k_, "BTC": dol(btcg), "ETH": dol(ethg), "TRY": k_}
     for k in BIST:
         if k in B: S["B:" + k] = dol(B[k].dropna()) / k_
-    for k in N: S["N:" + k] = dol(N[k].dropna())
-    fy = {"gunler": [g.strftime("%Y-%m-%d") for g in G], "adlar": {"B:" + k: v for k, v in BIST.items()},
+    for T in (N, Y):
+        for k in T: S["N:" + k] = dol(T[k].dropna())
+    fy = {"gunler": [g.strftime("%Y-%m-%d") for g in G], "adlar": {"B:" + k: v for k, v in BIST.items()} | {"N:" + k: v for k, v in ABD_AD.items()},
           "s": {k: [None if pd.isna(x) else float(f"{x:.6g}") for x in s] for k, s in S.items()}}
     def yaz(ad, x): (cikti / ad).write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False), "utf-8")
     yaz("veri.json", cik); yaz("fiyat.json", fy); yaz("gecmis.json", kayit)
