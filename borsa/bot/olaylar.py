@@ -22,7 +22,7 @@ def tahmini_gunler(yil):
         o += [("istihdam", cuma), ("tufe_abd", hafta_ici(dt.date(yil, a, 12))), ("tufe_tr", hafta_ici(dt.date(yil, a, 4 if a == 1 else 3)))]
     return o
 
-def takvim(kaynak=None, simdi=None, gun=75):
+def takvim(kaynak=None, simdi=None, gun=365):
     """kaynak: Fed ve Merkez Bankası'nın her gün sitelerinden okunan günleri; yoksa bu dosyadaki 2027 günleri."""
     simdi = simdi or dt.datetime.now(dt.timezone.utc); g = {}
     for tur, dilim, saat, gunler in TAKVIM:
