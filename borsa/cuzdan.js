@@ -3,7 +3,10 @@
   const TEMEL = ["NDX", "XU", "GOLD", "FON", "BTC"];
   const kova = k => k.startsWith("B:") ? "XU" : k.startsWith("N:") ? "NDX" : k.startsWith("ETH") || k.startsWith("BTC") ? "BTC" : k;
   const seri = k => k.split("@")[0];
-  const son = (F, k) => { const s = F.s[seri(k)]; if (!s) return null; for (let i = s.length - 1; i >= 0; i--) if (s[i] != null) return s[i]; return null; };
+  // F.canli: gün içi dolar fiyatları {varlik: fiyat}; yoksa son kapanış kullanılır.
+  const son = (F, k) => (F.canli && F.canli[seri(k)]) || kapanis(F, k);
+  const bugun = F => F.canliGun || F.gunler[F.gunler.length - 1];
+  const kapanis = (F, k) => { const s = F.s[seri(k)]; if (!s) return null; for (let i = s.length - 1; i >= 0; i--) if (s[i] != null) return s[i]; return null; };
   const abdMi = k => k === "NDX" || k === "GOLD" || k.startsWith("N:");
   const komisyon = (c, k) => abdMi(k) ? c.komAbd : k.startsWith("B:") || k === "XU" ? c.komBist : 0;
   const yeni = (ad, para) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ad, baslangic: para, nakit: para, v: {}, islem: [], iz: [], komAbd: 1.5, komBist: 0 });
@@ -15,10 +18,10 @@
     if (p == null) return "Bu varlığın fiyatı yok.";
     if (!(tutar > kom)) return "Tutar komisyondan büyük olmalı.";
     if (tutar > c.nakit + 0.005) return "Cüzdanda bu kadar nakit yok.";
-    const net = tutar - kom, gun = F.gunler[F.gunler.length - 1], h = c.v[k] || { u: 0, b: 0, m: 0, ilk: gun };
-    h.u += net * x / p; h.b += net * (x - 1); h.m += tutar; h.rg = gun; h.rp = p;
+    const net = tutar - kom, gun = F.gunler[F.gunler.length - 1], h = c.v[k] || { u: 0, b: 0, m: 0, ilk: bugun(F) };
+    h.u += net * x / p; h.b += net * (x - 1); h.m += tutar; h.rg = gun; h.rp = kapanis(F, k);
     c.v[k] = h; c.nakit = Math.max(0, c.nakit - tutar);
-    c.islem.unshift({ t: gun, k, y: "AL", d: tutar }); return null;
+    c.islem.unshift({ t: bugun(F), k, y: "AL", d: tutar }); return null;
   }
   function sat(F, c, k, oran) {
     const h = c.v[k]; if (!h) return "Bu varlık cüzdanda yok.";
@@ -26,7 +29,7 @@
     const kar = net - h.m * oran;
     c.nakit += net; h.u *= 1 - oran; h.b *= 1 - oran; h.m *= 1 - oran;
     if (oran > 0.999) delete c.v[k];
-    c.islem.unshift({ t: F.gunler[F.gunler.length - 1], k, y: "SAT", d: net, kar }); return null;
+    c.islem.unshift({ t: bugun(F), k, y: "SAT", d: net, kar }); return null;
   }
   // Nakit yetmezse eksik, aynı gruptaki endeksten, sonra fondan karşılanır.
   const kaynaklar = (c, k) => [kova(k), "FON"].filter((a, i, l) => a !== k && a !== "BTC" && c.v[a] && l.indexOf(a) === i);
@@ -45,16 +48,18 @@
       if (i >= 0 && s[i] && (k.startsWith("B:") || k.startsWith("N:"))) { const o = h.rp / s[i]; if (Math.abs(o - 1) > 0.04) { h.u *= o; olay.push([k, "bölünme"]); } }
       if (h.b > 0 && i >= 0) for (let j = i + 1; j < G.length; j++) if (s[j] && h.u * s[j] <= h.b) { delete c.v[k]; c.islem.unshift({ t: G[j], k, y: "SIFIRLANDI", d: 0, kar: -h.m }); olay.push([k, "sıfırlandı"]); break; }
     }
+    for (const [k, h] of Object.entries(c.v)) { const p = F.canli && F.canli[seri(k)]; if (h.b > 0 && p && h.u * p <= h.b) { delete c.v[k]; c.islem.unshift({ t: bugun(F), k, y: "SIFIRLANDI", d: 0, kar: -h.m }); olay.push([k, "sıfırlandı"]); } }
+    while (c.iz.length > 1 && c.iz[c.iz.length - 1][2]) c.iz.pop(); // gün içi değerlerin yerini kesin kapanış alır
     const izSon = c.iz.length ? c.iz[c.iz.length - 1][0] : null;
-    if (!izSon) c.iz.push([sonG, deger(F, c)]);
+    if (!izSon) c.iz.push([sonG, c.nakit + Object.entries(c.v).reduce((t, [k, h]) => t + Math.max(0, h.u * (kapanis(F, k) || 0) - h.b), 0)]);
     else for (let j = 0; j < G.length; j++) if (G[j] > izSon) {
       let t = c.nakit; for (const [k, h] of Object.entries(c.v)) { const s = F.s[seri(k)], p = s && s[j]; t += p ? Math.max(0, h.u * p - h.b) : deger1(F, k, h); }
       c.iz.push([G[j], t]);
     }
-    for (const [k, h] of Object.entries(c.v)) { const p = son(F, k); if (p != null) { h.rg = sonG; h.rp = p; } }
+    for (const [k, h] of Object.entries(c.v)) { const p = kapanis(F, k); if (p != null) { h.rg = sonG; h.rp = p; } }
     return olay;
   }
-  function izle(F, c) { const g1 = F.gunler[F.gunler.length - 1], d = deger(F, c), z = c.iz[c.iz.length - 1]; if (z && z[0] >= g1) z[1] = d; else c.iz.push([g1, d]); }
+  function izle(F, c) { const g1 = bugun(F), d = deger(F, c), z = c.iz[c.iz.length - 1], y = g1 > F.gunler[F.gunler.length - 1] ? [g1, d, 1] : [g1, d]; if (z && z[0] >= g1) c.iz[c.iz.length - 1] = [z[0], d, ...y.slice(2)]; else c.iz.push(y); }
 
   // Hedef dağılıma göre yapılacak işlemler. NASDAQ ve BIST payı, tutar yetiyorsa hisselere bölünür.
   // sec = { sepet: {NDX:[{k,w}], XU:[...]}, kalir: [...], uzak: [...] }
@@ -77,7 +82,7 @@
     const x = c.v[k]; if (!x || !x.oto || k[1] !== ":") return null;
     if (sec && sec.uzak && sec.uzak.includes(k)) return "Haberler işinin kötüleştiğini söylüyor";
     if (deger1(F, k, x) < x.m * (1 - ZARAR)) return "%20 zarar sınırını geçti";
-    const gun = (Date.parse(F.gunler[F.gunler.length - 1]) - Date.parse(x.ilk)) / 864e5;
+    const gun = (Date.parse(bugun(F)) - Date.parse(x.ilk)) / 864e5;
     if (gun >= SURE && sec && sec.kalir && sec.kalir.length && !sec.kalir.includes(k)) return "Artık güçlü hisseler listesinde değil";
     return null;
   }
@@ -119,5 +124,5 @@
     for (const a of liste) { const h = a.y === "SAT" ? sat(F, c, a.k, a.oran) : al(F, c, a.k, Math.min(a.d, c.nakit)); if (a.oto && c.v[a.k]) c.v[a.k].oto = 1; if (h) return h; }
     return null;
   }
-  g.Cuzdan = { TEMEL, kova, seri, son, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula };
+  g.Cuzdan = { TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula };
 })(typeof window === "undefined" ? globalThis : window);
