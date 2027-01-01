@@ -1,0 +1,37 @@
+name: Borsa günlük tahmin
+on:
+  schedule:
+    - cron: "23 5 * * *" # her gün 08:23 Türkiye saati
+  workflow_dispatch:
+  push:
+    branches: [borsa-uygulamasi]
+    paths: ["borsa/bot/**", ".github/workflows/borsa.yml"]
+permissions:
+  contents: write
+concurrency: borsa
+jobs:
+  tahmin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q "numpy<3" "pandas<4"
+      - name: Önceki veriyi al
+        run: git clone -q --depth 1 --branch borsa-veri "https://github.com/${GITHUB_REPOSITORY}" /tmp/veri || mkdir -p /tmp/veri
+      - name: Tahmini hesapla
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python borsa/bot/calistir.py /tmp/veri
+      - name: Veri dalına yaz (tek kayıt tutulur, oyun sayfasına dokunmaz)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp/veri && rm -rf .git && git init -q -b borsa-veri
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add veri.json fiyat.json gecmis.json
+          git commit -qm "Günlük veri"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" borsa-veri

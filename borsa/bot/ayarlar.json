@@ -1,0 +1,9 @@
+{
+  "politika_faizi": 36.0,
+  "yillik_enflasyon": 30.9,
+  "ayar_tarihi": "2026-12-31",
+  "fon_net_orani": 0.825,
+  "secim_tarihi": null,
+  "temel_dagilim": {"NDX": 35, "XU": 10, "GOLD": 25, "FON": 30, "BTC": 0},
+  "sayfa": "https://mceneli.github.io/borsa/"
+}

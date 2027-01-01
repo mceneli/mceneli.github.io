@@ -1,0 +1,75 @@
+"""Karar kuralları. Ağ erişimi yok; hepsi verilen serilerden hesaplar, bu yüzden test edilebilir."""
+import numpy as np, pandas as pd
+
+def macd_histogram(kapanis):
+    c = pd.Series(kapanis, dtype=float)
+    d = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+    return d - d.ewm(span=9, adjust=False).mean()
+
+def macd_karari(mumlar):
+    """Yalnız TAMAMLANMIŞ aylık mumlarla karar verir; süren ay ayrıca gösterilir."""
+    c = np.array([m[1] for m in mumlar]); h = macd_histogram(c).values
+    tam = [i for i, m in enumerate(mumlar) if m[2]]
+    i = tam[-1]; son, onceki, once2 = h[i], h[i - 1], h[i - 2]
+    derinlik = 0.0
+    if son <= 0 or onceki <= 0:
+        j = i if son <= 0 else i - 1
+        b = j
+        while b > 0 and h[b - 1] <= 0: b -= 1
+        derinlik = float((h[b:j + 1] / c[b:j + 1]).min() * 100)
+    if son > 0 and onceki <= 0: karar, neden = "AL", "Aylık MACD kırmızıdan yeşile döndü."
+    elif son > 0: karar, neden = "TUT", "Aylık MACD yeşil."
+    elif onceki > 0: karar, neden = "SAT", "Aylık MACD yeşilden kırmızıya döndü."
+    elif son > onceki > once2: karar, neden = "HAZIRLAN", "Kırmızı çubuklar iki aydır kısalıyor; yeşile dönerse AL."
+    elif son > onceki: karar, neden = "BEKLE", "Kırmızı çubuk ilk kez kısaldı. Tek ay yetmiyor: 2026'da iki kez kısalıp yeniden uzadı."
+    else: karar, neden = "BEKLE", "Kırmızı çubuklar uzuyor, düşüş sürüyor."
+    son24 = range(max(0, len(c) - 24), len(c))
+    return {"karar": karar, "neden": neden, "derinlik": round(derinlik, 1), "fiyat": float(c[-1]),
+            "cubuklar": [{"ay": mumlar[k][0].strftime("%Y-%m"), "h": round(float(h[k]), 1), "tamam": bool(mumlar[k][2])} for k in son24]}
+
+def zirveden(s): return float(s.iloc[-1] / s.max() - 1)
+
+def ay_ort_ustunde(s, ay=10):
+    m = s.resample("ME").last(); return bool(m.iloc[-1] > m.tail(ay).mean())
+
+def bist_durumu(xu, kur):
+    usd = (xu / kur.reindex(xu.index, method="ffill")).dropna()
+    m = usd.resample("ME").last(); ort5 = float(m.tail(60).mean())
+    return {"usd": float(usd.iloc[-1]), "ort5_fark": float(usd.iloc[-1] / ort5 - 1), "zirve_usd": zirveden(usd),
+            "zirve_tl": zirveden(xu), "ucuz": bool(usd.iloc[-1] < ort5), "yukseliyor": ay_ort_ustunde(xu)}
+
+def dagilim(temel, ndx_zirve, altin_guclu, bist, btc, eth_yok=None, faiz=36., enflasyon=31., savas=False, secim=False):
+    """Hedef yüzdeler ve her değişikliğin nedeni. Değişiklikler para piyasası fonundan karşılanır."""
+    w = dict(temel); n = []
+    def kaydir(k, puan, neden):
+        puan = min(puan, w["FON"]); w[k] += puan; w["FON"] -= puan
+        if puan: n.append({"varlik": k, "puan": puan, "neden": neden})
+    if btc in ("AL", "TUT"): kaydir("BTC", 5, "Bitcoin'de aylık MACD yeşil.")
+    if altin_guclu: kaydir("GOLD", 10, "Altın 10 aylık ortalamasının üstünde.")
+    if faiz < enflasyon: kaydir("GOLD", 10, "Faiz enflasyonun altında; fon para kaybettirir.")
+    if ndx_zirve <= -0.20: kaydir("NDX", 10, "NASDAQ zirvesinden %20'den fazla düştü; ucuz.")
+    if bist["ucuz"] and bist["yukseliyor"]: kaydir("XU", 5, "BIST dolar bazında ucuz ve yükselişte.")
+    if secim: kaydir("XU", 5, "Seçime 1 yıldan az kaldı.")
+    if savas: kaydir("GOLD", 5, "Yeni ve büyük bir savaş haberi var.")
+    return w, n
+
+def hisse_onerileri(P, adet=5):
+    """Son 1 ayı atlayarak 12 aylık yükselişi en güçlü hisseler (geçmiş denemede en iyi sonuç veren ölçü)."""
+    P = P.ffill(limit=5); r = P.pct_change(fill_method=None)
+    temiz = P.columns[(P.notna().tail(253).sum() >= 250) & (r.tail(252).abs().max() < 0.35)]
+    P = P[temiz]
+    if len(P) < 253: return []
+    g = (P.iloc[-22] / P.iloc[-253] - 1).sort_values(ascending=False).head(adet)
+    return [{"kod": k, "yil": round(float(v), 4), "ay": round(float(P[k].iloc[-1] / P[k].iloc[-22] - 1), 4),
+             "zirve": round(float(P[k].iloc[-1] / P[k].tail(252).max() - 1), 4)} for k, v in g.items()]
+
+def olagandisi(P, esik=3.0, en_az=0.05):
+    """Günlük hareketi kendi normalinin (60 günlük sapma) en az 3 katı olan hisseler."""
+    cik = []
+    for k in P:
+        s = P[k].dropna()
+        if len(s) < 62 or s.index[-1] != P.index[-1]: continue
+        r = s.pct_change(); sd = float(r.iloc[-61:-1].std()); g = float(r.iloc[-1])
+        if sd > 0 and abs(g) >= max(esik * sd, en_az) and abs(g) < 0.5:
+            cik.append({"kod": k, "gun": round(g, 4), "normal": round(sd, 4)})
+    return sorted(cik, key=lambda a: -abs(a["gun"]))
