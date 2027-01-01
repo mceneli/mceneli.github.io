@@ -4,7 +4,7 @@ on:
     - cron: "23 5 * * *" # her gün 08:23 Türkiye saati
   workflow_dispatch:
   push:
-    branches: [borsa-uygulamasi]
+    branches: [main]
     paths: ["borsa/bot/**", ".github/workflows/borsa.yml"]
 permissions:
   contents: write
