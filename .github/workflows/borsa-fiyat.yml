@@ -1,39 +1,47 @@
 name: Borsa gün içi fiyat
-# Borsalar açıkken 10 dakikada bir fiyat. GitHub zamanlanmış görevleri geciktirebildiği için 5 dakikada bir
-# denenir, son fiyat 8 dakikadan yeniyse hiçbir şey yapmadan çıkılır.
+# GitHub zamanlanmış görevleri geciktirebildiği ya da atlayabildiği için tek çalışma borsa saatleri boyunca açık kalır
+# ve 10 dakikada bir fiyat çeker. Başlatan: aşağıdaki saatler ya da sabahki tahmin görevi; hangisi önce gelirse.
+# Aynı anda tek çalışma vardır; sıradaki, öncekinin bitişini bekler ve kaldığı yerden sürdürür.
 on:
   schedule:
-    - cron: "3-59/5 6-21 * * 1-5"
+    - cron: "7,37 6-20 * * 1-5"
   workflow_dispatch:
   push:
     branches: [main]
     paths: ["borsa/bot/fiyat.py", ".github/workflows/borsa-fiyat.yml"]
 permissions:
   contents: write
+  actions: write
 concurrency: borsa-fiyat
 jobs:
   fiyat:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 350
     steps:
-      - name: Son fiyat yeni mi?
-        id: yas
+      - uses: actions/checkout@v4
+      - name: Borsa saatlerinde 10 dakikada bir
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          t=$(gh api "repos/${GITHUB_REPOSITORY}/commits/borsa-canli" -q .commit.committer.date 2>/dev/null) || t=1970-01-01
-          yas=$(( $(date +%s) - $(date -d "$t" +%s) )); echo "yaş $yas sn"
-          if [ "$yas" -ge 480 ] || [ "$GITHUB_EVENT_NAME" != schedule ]; then echo "calis=1" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.yas.outputs.calis
-        uses: actions/checkout@v4
-      - if: steps.yas.outputs.calis
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git clone -q --depth 1 --branch borsa-veri "https://github.com/${GITHUB_REPOSITORY}" /tmp/veri
-          python3 borsa/bot/fiyat.py /tmp/veri/fiyat.json /tmp/canli
-          cd /tmp/canli && git init -q -b borsa-canli
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add . && git commit -qm "Fiyat"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" borsa-canli
+          U="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"; bas=$(date +%s); hata=0; ilk=1
+          cek() {
+            rm -rf /tmp/veri /tmp/canli
+            git pull -q --ff-only origin main || true
+            git clone -q --depth 1 --branch borsa-veri "https://github.com/${GITHUB_REPOSITORY}" /tmp/veri || return 1
+            timeout 240 python3 borsa/bot/fiyat.py /tmp/veri/fiyat.json /tmp/canli || return 1
+            ( cd /tmp/canli && git init -q -b borsa-canli && git config user.name "github-actions[bot]" \
+              && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" \
+              && git add . && git commit -qm "Fiyat" && git push -qf "$U" borsa-canli )
+          }
+          while :; do
+            t=$(date +%s); gun=$(date -u +%u); dk=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) ))
+            # hafta içi 06:50-21:10 UTC (09:50-00:10 Türkiye): BIST ve ABD borsaları
+            if [ "$gun" -le 5 ] && [ "$dk" -ge 410 ] && [ "$dk" -le 1270 ] || { [ -n "$ilk" ] && [ "$GITHUB_EVENT_NAME" = push ]; }; then
+              if cek; then hata=0; echo "$(date -u +%H:%M) yenilendi"; else hata=$((hata+1)); echo "$(date -u +%H:%M) alınamadı ($hata)"; fi
+              [ "$hata" -ge 6 ] && exit 1
+            elif [ "$gun" -le 5 ] && [ "$dk" -ge 300 ] && [ "$dk" -lt 410 ]; then echo "açılış bekleniyor"
+            else echo "borsalar kapalı"; exit 0; fi
+            ilk=
+            if [ $(( $(date +%s) - bas )) -gt 19200 ]; then gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/borsa-fiyat.yml/dispatches" -f ref=main; exit 0; fi
+            b=$(( 600 - ($(date +%s) - t) )); [ "$b" -gt 0 ] && sleep "$b"
+          done

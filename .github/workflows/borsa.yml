@@ -40,3 +40,10 @@ jobs:
           git add veri.json fiyat.json gecmis.json b
           git commit -qm "Günlük veri"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" borsa-veri
+      - name: Gün içi fiyat görevini başlat (kapalı günde kendi kendine kapanır)
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/borsa-fiyat.yml/enable" || true
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/borsa-fiyat.yml/dispatches" -f ref=main || true
