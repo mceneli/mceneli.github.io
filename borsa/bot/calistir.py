@@ -167,7 +167,7 @@ def main(cikti):
     uy = ([{**u, "zaman": simdi} for u in yeni] + uy)[:30]
 
     bil = olaylar.bilanco(onceki.get("bilanco"), set(N) | set(Y) | set(olaylar.DEVLER))
-    cik = {"surum": 1, "olaylar": olaylar.takvim(KY), "eskiyen": kaynak.eskiyen(KY), "fonlar": FAD, "bilanco": bil, "devler": olaylar.DEVLER, "zaman": simdi, "gun": {"NDX": gun, "XU": xu.index[-1].strftime("%Y-%m-%d")},
+    cik = {"surum": 1, "olaylar": olaylar.takvim(KY), "eskiyen": kaynak.eskiyen(KY), "fonlar": FAD, "vergi": {**kaynak.VERGI, "ufe": (KY.get("ufe") or {"d": {}})["d"]}, "bilanco": bil, "devler": olaylar.DEVLER, "zaman": simdi, "gun": {"NDX": gun, "XU": xu.index[-1].strftime("%Y-%m-%d")},
            "tahmin": {"p": p, "haber_oncesi": ham, "sinav": sinav, "canli": puanla(kayit, ndx)},
            "ndx": {"fiyat": float(ndx.iloc[-1]), "zirve": nz, "ort200": float(ndx.iloc[-1] / ndx.tail(200).mean() - 1), "faiz10": float(tnx.iloc[-1]), "vix": float(vix.iloc[-1])},
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},

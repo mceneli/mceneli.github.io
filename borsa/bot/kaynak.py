@@ -1,16 +1,17 @@
 """Kendiliğinden yenilenen bilgiler: faiz, enflasyon, hisse listeleri, olay günleri, hisse yoğun fonlar.
 Her kaynak ayrı denenir ve sonucu denetlenir. Alınamazsa son geçerli değer korunur, çok eskirse uygulama uyarı gösterir."""
-import datetime as dt, html, json, re, time, urllib.request
+import datetime as dt, html, json, pathlib, re, time, urllib.request
 import numpy as np, pandas as pd
 import semboller as S
 from veri import indir
 
+VERGI = json.loads(pathlib.Path(__file__).with_name("vergi.json").read_text("utf-8"))
 TCMB = "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/"
 AYLAR = {a: i + 1 for i, a in enumerate("Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split())}
 MONTHS = {a: i + 1 for i, a in enumerate("January February March April May June July August September October November December".split())}
 # kaynak: [ekranda görünen ad, kaç gün alınamazsa uyarılır]
 ADLAR = {"faiz": ("Merkez Bankası faizi", 14), "tufe": ("Türkiye enflasyonu", 14), "ppk": ("Merkez Bankası takvimi", 45), "fed": ("Fed takvimi", 45),
-         "bist": ("BIST 100 listesi", 30), "ndx": ("NASDAQ 100 listesi", 30), "tekno": ("teknoloji şirketleri listesi", 30), "fon": ("hisse yoğun fonlar", 45)}
+         "ufe": ("üretici fiyatları", 45), "bist": ("BIST 100 listesi", 30), "ndx": ("NASDAQ 100 listesi", 30), "tekno": ("teknoloji şirketleri listesi", 30), "fon": ("hisse yoğun fonlar", 45)}
 
 def metin(u):
     t = indir(u, 2).decode("utf-8", "ignore")
@@ -27,6 +28,12 @@ def tufe():
     a, y, v = max(((int(a), int(y), float(v)) for a, y, v in re.findall(r"(\d\d)-(\d{4}) (-?\d+\.\d+) -?\d+\.\d+", t)), key=lambda x: (x[1], x[0]))
     assert -5 <= v <= 300 and (dt.date.today() - dt.date(y, a, 1)).days < 120
     return {"deger": v, "ay": f"{y}-{a:02d}"}
+
+def ufe():
+    """Aylık Yİ-ÜFE değişimleri: yurt dışı hisse vergisinde alış bedeli, artış %10'u geçerse bununla büyütülür."""
+    t = metin(TCMB + "Istatistikler/Enflasyon+Verileri/Uretici+Fiyatlari")
+    o = {f"{y}-{a}": float(v) for a, y, v in re.findall(r"(\d\d)-(20\d\d) -?\d+\.\d+ (-?\d+\.\d+)", t) if int(y) >= dt.date.today().year - 3}
+    assert len(o) >= 24 and all(-10 < v < 40 for v in o.values()); return o
 
 def ppk():
     """Takvim tablosunda her satırın ilk günü faiz kararı; 5 iş günü sonraki gün özet, diğerleri raporlardır. Karar günleri özetlerinden tanınır."""
@@ -134,7 +141,8 @@ def yenile(eski, aylik=("fon",)):
 def eskiyen(k):
     """Uygulamada gösterilecek uyarı: uzun süredir yenilenemeyen kaynaklar."""
     bugun = dt.date.today()
-    return [{"ad": a, "gun": k[n]["t"] if n in k else None} for n, (a, g) in ADLAR.items() if n not in k or (bugun - dt.date.fromisoformat(k[n]["t"])).days > g]
+    o = [{"ad": f"{VERGI['yil']} vergi dilimleri", "gun": None}] if bugun.year > VERGI["yil"] else []  # her yıl elle yenilenir
+    return o + [{"ad": a, "gun": k[n]["t"] if n in k else None} for n, (a, g) in ADLAR.items() if n not in k or (bugun - dt.date.fromisoformat(k[n]["t"])).days > g]
 
 def uygula(k):
     """Yeni listeleri semboller modülüne yerinde işler (diğer modüller aynı nesneleri kullanır)."""
