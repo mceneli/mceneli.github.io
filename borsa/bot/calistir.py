@@ -91,9 +91,9 @@ def main(cikti):
     # Payların hisselere bölünmesi: en çok 4 uzun vadede güçlü ama şimdi düşmüş, kalanı hızlı büyüyen, toplam 7 + küçük payla 1 yenilikçi; BIST'te en güçlü 5 hisse
     sec = lambda l, n, haric=(): [a for a in l if a["karar"] == "AL" and a["kod"] not in haric][:n]
     s2 = sec(guclu, 4); s1 = sec(yildiz, 7 - len(s2)); s3 = sec(yenilik, 1, {a["kod"] for a in s1 + s2})
-    pay = (0.95 if s3 else 1) / max(1, len(s1 + s2))
+    pay = dict(zip([a["kod"] for a in s2 + s1], kurallar.agirlik([a["g"][3] for a in s2 + s1])))  # 1 yılda daha güçlü olana daha çok
     oneri_genis = kurallar.hisse_onerileri(B[[k for k in BIST if k in B]], 15)
-    sepet = {"NDX": [{"k": "N:" + a["kod"], "w": round(pay, 4), "n": "Hızlı büyüyor" if a in s1 else "1, 3, 5 yılda güçlü, şimdi düşmüş" if a["g"][5] is not None else "1 ve 3 yılda güçlü, şimdi düşmüş"} for a in s2 + s1]
+    sepet = {"NDX": [{"k": "N:" + a["kod"], "w": round(pay[a["kod"]] * (0.95 if s3 else 1), 4), "n": "Hızlı büyüyor" if a in s1 else "1, 3, 5 yılda güçlü, şimdi düşmüş" if a["g"][5] is not None else "1 ve 3 yılda güçlü, şimdi düşmüş"} for a in s2 + s1]
                     + [{"k": "N:" + a["kod"], "w": 0.05, "n": "Yenilikçi, yüksek risk"} for a in s3],
              "XU": [{"k": "B:" + a["kod"], "w": 0.2, "n": "12 aydır en güçlülerden"} for a in oneri_genis[:5]]}
     # Satılan hissenin yerine sıradaki aday

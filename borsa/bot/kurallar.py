@@ -127,6 +127,15 @@ def gucluler(P, ndx, adet=6):
                     "karar": "AL" if en and s.iloc[-1] > s.tail(200).mean() else "BEKLE"})
     return sorted(cik, key=lambda a: (a["karar"] != "AL", a["dusus"] is None, -a["g"][3]))[:adet]
 
+def agirlik(yil, tavan=.20, taban=.07):
+    """Hisse payları 1 yıllık getiriyle orantılı; tek hisse sepetin %20'sini geçmez (az hissede sınır gevşer)."""
+    n = len(yil)
+    if not n: return []
+    var = sorted(x for x in yil if x is not None); orta = var[len(var) // 4] if var else 1.  # geçmişi olmayan yeni şirkete düşük pay
+    w = np.array([max(.01, orta if x is None else x) for x in yil], float); w /= w.sum(); tavan, taban = max(tavan, 1.4 / n), min(taban, .5 / n)
+    for _ in range(50): w = np.clip(w, taban, tavan); w /= w.sum()
+    return [round(float(x), 4) for x in w]
+
 def yenilikciler(P, adet=6):
     """Küçük yenilikçilerde yalnız yükselişe geçenler AL alır; sıralama son 3 aylık güce göredir."""
     cik = []
