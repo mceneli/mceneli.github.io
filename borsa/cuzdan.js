@@ -128,7 +128,10 @@
     if (satilan.length) { // satılanın yerine sıradaki adayı koy
       const ay = new Set(l.map(x => x.k)), y = (((sec.yedek || {})[k]) || []).filter(a => son(F, a) != null && !ay.has(a) && !c.v[a] && !satilan.includes(a));
       l = l.filter(x => !satilan.includes(x.k));
-      for (let i = 0; i < satilan.length && y.length && l.length < 8; i++) l.push({ k: y.shift(), w: k === "XU" ? 0.2 : 0.12, n: "Satılanın yerine" });
+      for (let i = 0; i < satilan.length && y.length && l.length < 10; i++) l.push({ k: y.shift(), w: k === "XU" ? 0.1 : 0.12, n: "Satılanın yerine" });
+    }
+    if (k === "NDX") { // her 500 dolara bir hisse, 5 ile 8 arası: küçük cüzdanda fazla hisse yalnız komisyonu artırıyor
+      const n = Math.max(5, Math.min(8, Math.floor(hedefTutar / 500))), ana = l.filter(x => !x.y).sort((a, b) => b.w - a.w).slice(0, n); l = l.filter(x => x.y || ana.includes(x));
     }
     while (l.length) {
       const t = l.reduce((q, x) => q + x.w, 0), i = l.findIndex(x => hedefTutar * x.w / t < enAz(c, x.k)); if (i < 0) { l = l.map(x => ({ ...x, d: hedefTutar * x.w / t })); break; }
