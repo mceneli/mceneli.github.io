@@ -159,7 +159,7 @@
       for (const a of grup(k)) { const n = cikisNedeni(F, c, a, sec); if (n) { satEkle(a, kalan[a], n); if (!n.includes("geçiliyor")) satilan.push(a); } }
       const bant = V * (k === "BTC" ? 0.05 : Math.min(0.05, (hedef[k] || 0) / 200)); // küçük paylarda sapma sınırı payın yarısı
       const fark = top(k) - T; // pay fazlaysa önce endeks, sonra en büyük satılır
-      if ((hedef[k] && fark > bant) || (!hedef[k] && fark > 1)) { let f = fark; for (const a of grup(k).sort((a, b) => a === k ? -1 : b === k ? 1 : kalan[b] - kalan[a])) { if (f < Math.max(1, V * 0.01) && hedef[k]) break; const x = Math.min(kalan[a], f); satEkle(a, x, "Payı hedefin üstünde"); f -= x; } }
+      if ((hedef[k] && fark > bant) || (!hedef[k] && fark > 1)) { let f = fark; for (const a of grup(k).sort((a, b) => a === k ? -1 : b === k ? 1 : kalan[b] - kalan[a])) { if (f < Math.max(1, V * 0.01) && hedef[k]) break; const x = Math.min(kalan[a], f); satEkle(a, x, (((sec && sec.dagilim && sec.dagilim.nedenler) || []).find(q => q.varlik === k && q.puan < 0) || {}).neden || "Payı hedefin üstünde"); e.length && (e[e.length - 1].fazla = 1); f -= x; } }
       let liste = [{ k: k === "BTC" ? "BTC@2" : k, d: T }]; // Bitcoin 2x alınır
       if (k === "BTC" && T > 0 && c.islem.some(i => i.y !== "AL" && kova(i.k) === "BTC" && Date.parse(bugun(F)) - Date.parse(i.t) < 30 * 864e5)) continue; // yeni satıldıysa hemen geri alma
       if (hisseli && T > 0) {
@@ -168,7 +168,7 @@
         if (liste.length > 1 && kalan[k] > komisyon(c, k) * 10 && kalan[k] >= T * 0.2) satEkle(k, kalan[k], "Yerine hisseler alınacak");
       }
       const acik = T - top(k) - (c.emir || []).reduce((t, a) => t + (a.y === "AL" && kova(a.k) === k ? a.d : 0), 0);
-      if (acik < 5 || !(top(k) < 0.01 || acik > bant || e.some(a => a.y === "SAT" && kova(a.k) === k && a.n !== "Payı hedefin üstünde"))) continue;
+      if (acik < 5 || !(top(k) < 0.01 || acik > bant || e.some(a => a.y === "SAT" && kova(a.k) === k && !a.fazla))) continue;
       if (liste.length > 1) {
         let g = liste.map(x => ({ ...x, d: Math.max(0, x.d - (kalan[x.k] || 0)) })).filter(x => !e.some(a => a.k === x.k));
         for (; g.length;) { // tutar herkese yetmiyorsa en az eksiği olandan başlayarak listeyi kısalt
