@@ -120,6 +120,7 @@ for alan, kodlar in {"Kuantum": "RGTI IONQ QBTS QUBT INFQ ARQQ", "Çip": "CRDO N
                      "Yapay zekâ altyapısı": "IREN APLD CIFR CRWV", "Uzay": "ASTS LUNR RDW PL", "Nükleer": "OKLO SMR NNE",
                      "Robot": "SERV SYM", "Yapay zekâ": "TEM RXRX SOUN BBAI PATH", "Uçan araç ve sürücüsüz": "JOBY ACHR AUR"}.items():
     for k in kodlar.split(): YENILIK[k] = alan
+YENILIK_ILK = dict(YENILIK)
 # ABD borsalarında günlük hareketin 2 katını hedefleyen fonlar: {asıl hisse: 2x fon}. Adları Yahoo'dan doğrulandı (1 Ocak 2027).
 KAT2 = dict(x.split(":") for x in """NDX:QLD NVDA:NVDL TSLA:TSLL PLTR:PLTU AMD:AMDL AVGO:AVL MU:MUU APP:APPX WDC:WDCX STX:STXX ANET:ANEL NET:NETG
 LITE:LITX SPCX:SPCU ARM:ARMG META:METU MSFT:MSFU AMZN:AMZU GOOGL:GGLL AAPL:AAPU NFLX:NFXL MSTR:MSTU TSM:TSMX ASML:ASMG QCOM:QCMU INTC:LINT

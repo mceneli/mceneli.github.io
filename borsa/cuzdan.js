@@ -183,7 +183,7 @@
         if (liste.length > 1 && kalan[k] > komisyon(c, k) * 10 && kalan[k] >= T * 0.2) satEkle(k, kalan[k], "Yerine hisseler alınacak");
       }
       const acik = T - top(k) - (c.emir || []).reduce((t, a) => t + (a.y === "AL" && kova(a.k) === k ? a.d : 0), 0);
-      if (acik < 5 || !(top(k) < 0.01 || acik > bant || e.some(a => a.y === "SAT" && kova(a.k) === k && !a.fazla))) continue;
+      if (acik < 5.5 || !(top(k) < 0.01 || acik > bant || e.some(a => a.y === "SAT" && kova(a.k) === k && !a.fazla))) continue;
       if (liste.length > 1) {
         let g = liste.map(x => ({ ...x, d: Math.max(0, x.d - (kalan[x.k] || 0)) })).filter(x => !e.some(a => a.k === x.k));
         for (; g.length;) { // tutar herkese yetmiyorsa en az eksiği olandan başlayarak listeyi kısalt
