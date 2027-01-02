@@ -319,6 +319,22 @@
     const vTL = Object.values(yil).reduce((t, x) => t + dilimle(Math.max(0, x), vergi.dilim), 0), kur = (c.kurF || 0) / 100 * (maliyet + abd), brut = deger(F, c) - c.baslangic;
     return { brut, vergi: vTL / T, kur, kom, net: brut - vTL / T - kur - kom };
   }
+  // ---- ileriye dönük tahmini kâr/zarar (dolar). Aralık: eldeki varlıkların son 1 yıldaki günlük hareketi bugünkü ağırlıklarla birlikte işletilir (birlikte hareket böyle hesaba girer);
+  // geçmiş denemede gerçek sonuç 10 seferin yaklaşık 8'inde aralıkta kaldı. Orta değer geçmiş getiriden değil, temkinli uzun dönem varsayımlarından gelir.
+  const BEKLENTI = { NDX: .08, XU: .05, GOLD: .04, BTC: 0 }, UFUK = { gun: 1, hafta: 5, ay: 21, ay3: 63, yil: 252 };
+  function beklenti(F, c, fon) {
+    const d = deger(F, c); if (!(d > 0) || !Object.keys(c.v).length) return null;
+    const getiri = k => { const s = F.s[k] || [], r = []; let o = null, n = 0; for (const p of s) { r.push(o && p ? (n++, p / o - 1) : 0); if (p) o = p; } return [r, n]; };
+    const top = []; let mu = 0;
+    for (const [k, h] of Object.entries(c.v)) {
+      const t = seri(k), w = (deger1(F, k, h) + h.b) / d, kv = k.startsWith("N:") || vk(k) && !t.startsWith("B:") ? "NDX" : vk(k) ? "XU" : kova(k); let [r, n] = getiri(t);
+      if (n < 120 && t !== kv) { const kat = kv === "NDX" ? 2.5 : 1.5; r = getiri(kv)[0].map(x => x * kat); } // yeni halka açılan: geçmişi kısa, endeksten oynak sayılır
+      r.forEach((x, i) => { top[i] = (top[i] || 0) + w * x; });
+      mu += w * (kv === "FON" ? (1 + fon.net_yil) / (1 + fon.enflasyon / 100) - 1 : BEKLENTI[kv] ?? 0);
+    }
+    const r = top.slice(1), ort = r.reduce((a, b) => a + b, 0) / r.length, v = r.reduce((a, b) => a + (b - ort) ** 2, 0) / r.length * 252;
+    return Object.entries(UFUK).map(([ad, g]) => { const T = g / 252, m = (mu - v / 2) * T, s = 1.28 * Math.sqrt(v * T + (.05 * T) ** 2), q = x => Math.exp(x) - 1; return { ad, orta: d * q(m + v * T / 2), kotu: d * q(m - s), iyi: d * q(m + s), d }; });
+  }
   // ---- aylık özet: ay "2027-01". Değer izi (c.iz), eklenen para ve o ayın işlemlerinden hesaplanır; her şey dolar. ----
   function ayOzet(F, c, ay) {
     const ic = c.iz.filter(z => z[0].slice(0, 7) === ay), once = c.iz.filter(z => z[0].slice(0, 7) < ay).pop(); if (!ic.length) return null;
@@ -335,5 +351,5 @@
     const s = Object.entries(l).sort((a, b) => b[1] - a[1]), nd = [fiyat("NDX", ilkG), sonP("NDX")];
     return { ay, bitti, bas, son: son1, giris, kar, oran: kar / Math.max(1, bas + giris), ndx: nd[0] ? nd[1] / nd[0] - 1 : null, iyi: s.filter(a => a[1] > 0).slice(0, 3), kotu: s.filter(a => a[1] < 0).slice(-3).reverse(), islem: ayIs.length, kom: ayIs.reduce((t, i) => t + (i.kom || 0), 0) };
   }
-  g.Cuzdan = { canliKur, damgala, birlestir, gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, vk, parabol, vkCikis, vkEmirler, vkUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
+  g.Cuzdan = { canliKur, damgala, birlestir, gercek, endeks, dilimle, ayOzet, beklenti, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, vk, parabol, vkCikis, vkEmirler, vkUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
 })(typeof window === "undefined" ? globalThis : window);

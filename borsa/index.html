@@ -23,7 +23,7 @@ svg.gr{display:block;width:100%;margin:12px 0 4px;touch-action:pan-y}
 .et{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:4px 9px;white-space:nowrap;background:var(--c);color:#d5d8de}.et.g{background:#12352a;color:var(--g)}.et.r{background:#3b1b21;color:#ff7c86}.et.a{background:#3a2e16;color:var(--a)}
 .dort{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-top:12px}.dort div{background:var(--k2);border-radius:12px;padding:9px 2px}
 .btn{display:block;width:100%;min-height:50px;border-radius:25px;background:var(--y);color:#0b0c0f;font-weight:700;margin-top:12px}.btn.iki{background:var(--c);color:var(--y)}.btn.teh{background:#3b1b21;color:#ff7c86}.btn:disabled{opacity:.4}
-.krt{scroll-margin-top:12px}.cift{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bek{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:10px 8px;margin-top:10px;font-size:14px;align-items:baseline}.bek>*{text-align:right}.bek>span:nth-child(4n+1){text-align:left}.bek b{display:block;white-space:nowrap}.bek i{font-style:normal;font-size:12px;opacity:.65}.krt{scroll-margin-top:12px}.cift{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .piy{display:flex;gap:8px;overflow-x:auto;margin:10px -14px 0;padding:0 14px 2px;scrollbar-width:none}.piy::-webkit-scrollbar{display:none}.piy button{flex:0 0 auto;min-width:108px;display:grid;gap:3px;text-align:left;padding:10px 12px;border-radius:12px;background:#1d2026}.tkv{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;margin:14px 0 8px}.tg{position:relative;height:44px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;opacity:1}.tg:disabled{color:#7d8492}.tg.bu{box-shadow:inset 0 0 0 1px #5b8cff}.tg.se{background:#5b8cff33}.tg i{position:absolute;left:50%;bottom:5px;margin-left:-3px}.tg i.var,.tg i.tah,.nk{width:6px;height:6px;border-radius:50%;display:inline-block;box-sizing:border-box}i.var{background:#8fb0ff}i.tah{border:1.5px solid #f5b94a}.ger{background:none;border:0;padding:8px 0 0;color:#8fb0ff;font:inherit;font-size:14px;text-align:left;cursor:pointer}.kcp{padding:8px 14px;border-radius:16px;background:var(--c);font-size:13px;font-weight:600;min-height:36px}.kcp.on{background:var(--y);color:#0b0c0f}
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;display:flex;background:#111317;border-top:1px solid var(--k2);padding-bottom:env(safe-area-inset-bottom);z-index:2}
 nav button{flex:1;min-height:62px;color:var(--s);font-size:12px;position:relative}nav .on{color:#fff;font-weight:700}svg.ik{display:block;margin:0 auto 4px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.yuv svg.ik{margin:0}
@@ -37,7 +37,7 @@ label{display:block;margin-top:14px;color:var(--s);font-size:13px}input,select,t
 </style></head><body>
 <main id="ic"><p class="sol">Yükleniyor…</p></main>
 <nav id="nv"></nav><dialog id="dl"></dialog>
-<script src="cuzdan.js?v=15"></script>
+<script src="cuzdan.js?v=16"></script>
 <script>
 "use strict";
 const YEREL = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -396,6 +396,12 @@ function otoKart(c, d) {
   return krt(str(kal("Otomatik yönetim"), et("AÇIK", "g")), h("p", { cls: "sol", st: "margin-top:6px" }, k.yap ? "Yeni öneriler uygulanıyor." : k.neden), r && sol(`Son işlem ${saat(r.sa)}: ${r.n} işlem, komisyon ${para(r.kom)}`),
     k.e.length > 0 && ayr("Bekleyen öneriler", ...emirListe(c, d, k.e)), h("button", { cls: "ger", on: otoPencere }, "Ayarla ›"));
 }
+function beklentiKart(c) {
+  const b = C.beklenti(F, c, V.fon), AD_ = { gun: "1 gün", hafta: "1 hafta", ay: "1 ay", ay3: "3 ay", yil: "1 yıl" }; if (!b) return null;
+  const hu = (x, d) => h("span", {}, h("b", { cls: rk(x / d) }, (x > 0 ? "+" : "") + para(x, (D.birim === "₺" ? d * kur() : d) < 1000 ? 2 : 0)), h("i", {}, yz(x / d, Math.abs(x / d) < .0995 ? 1 : 0)));
+  return krt(kal("Tahmini kâr ve zarar"), h("div", { cls: "bek" }, h("span"), ["Kötü", "Beklenen", "İyi"].map(t => h("i", {}, t)), b.flatMap(x => [h("span", {}, AD_[x.ad]), hu(x.kotu, x.d), hu(x.orta, x.d), hu(x.iyi, x.d)])),
+    ayr("Nasıl hesaplanıyor?", h("p", { cls: "sol", st: "margin-top:8px" }, "Cüzdanında bugün duran varlıkların son 1 yılda birlikte ne kadar oynadığına bakılır. Kesin değildir: 10 seferin yaklaşık 8'inde sonuç iki uç arasında kalır, kalanında daha kötü ya da daha iyi olabilir."), h("p", { cls: "sol", st: "margin-top:8px" }, "“Beklenen” için geçmişteki yüksek kazançlar kullanılmaz. Yılda hisselere %8, BIST'e %5, altına %4, Bitcoin'e %0 artış varsayılır, para piyasası fonunda faizin enflasyonu aşan kısmı alınır. Dolar bazındadır, vergi ve masraf dahil değildir.")));
+}
 function otoPencere() {
   const c = cz(), a = !!c.oto?.acik, n = C.emirler(F, c, V.dagilim.hedef, V).length;
   pencere(h("h1", {}, "Otomatik yönetim"), sol(a ? "Açık. Bu cüzdanı uygulama kendisi yönetiyor." : "Açarsan bu sanal cüzdanda önerileri uygulama kendisi uygular, sen dokunmazsın." + (n ? ` Şu anki ${n} işlem hemen yapılır.` : "")),
@@ -491,7 +497,7 @@ const S = {
       say2.map(a => krt(str(kal(a.ad + " " + yz(a.gun)), et(a.gun > 0 ? "YARISINI SAT" : "DİKKAT")), h("p", { cls: "sol", st: "margin-top:6px" }, "Uyarılar sayfasında ayrıntısı var."))),
       c.oto?.acik ? otoKart(c, d) : e.length ? krt(kal("Bugün yapman gereken"), emirOzet(c, e), ayr("Hisseleri tek tek gör", ...emirListe(c, d, e)), btn("Hepsini sanal olarak uygula", () => { const x = C.uygula(F, c, e); degisti(); if (x) pencere(h("h1", {}, "Tamamlanamadı"), sol(x), btn("Kapat", kapat)); }), h("button", { cls: "ger", on: otoPencere }, "Bunu otomatik yapsın ›"))
         : krt(str(h("div", {}, kal("Bugün işlem yok"), sol("Portföyün önerilen dağılımda.")), et("TUT"))),
-      vkKart(c, d), piyasalar(), olayKart(),
+      vkKart(c, d), beklentiKart(c), piyasalar(), olayKart(),
       h("h2", {}, "Varlıklarım"), h("div", {}, Object.entries(c.v).map(([k, x]) => [k, C.deger1(F, k, x), x]).sort((a, b) => b[1] - a[1]).map(([k, y, x]) => h("button", { cls: "sat", on: () => varlik(k) }, logo(k), h("span", { cls: "o" }, h("p", { cls: "kal" }, ad(k)), sol("Portföyün %" + say(y / d * 100, 0))), h("span", { cls: "u" }, h("p", { cls: "kal" }, para(y)), h("p", { cls: rk(Math.round((y / x.m - 1) * 1000)), st: "font-size:13px" }, yz(y / x.m - 1)))))),
       h("div", { cls: "sat" }, h("span", { cls: "log", st: "background:#d5d8de" }, D.birim), h("span", { cls: "o" }, h("p", { cls: "kal" }, "Nakit")), h("span", { cls: "u kal" }, para(c.nakit))), C.bagli(c) > 0 && h("div", { cls: "sat" }, h("span", { cls: "log", st: "background:#d5d8de" }, "⏳"), h("span", { cls: "o" }, h("p", { cls: "kal" }, "Emirlere ayrılan")), h("span", { cls: "u kal" }, para(C.bagli(c)))), h("div", { cls: "cift" }, btn("Varlık al", ara, "iki"), btn("Para ekle", paraPencere, "iki")),
       c.emir.length > 0 && h("h2", { id: "emirler", st: "scroll-margin-top:12px" }, "Bekleyen emirler"), c.emir.map(e => emirSat(e)),
