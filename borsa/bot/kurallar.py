@@ -68,7 +68,7 @@ def alim_zamani(ndx):
     else: d["neden"] = "Trend yukarı ama piyasa çok dalgalı."
     return d, pd.Series(cik, ndx.index)
 
-def dagilim(temel, ndx_acik, altin_guclu, bist, btc, eth_yok=None, faiz=36., enflasyon=31., savas=False, secim=False, ndx_pahali=False, altin_dondu=False):
+def dagilim(temel, ndx_acik, altin_guclu, bist, btc, eth_yok=None, faiz=36., enflasyon=31., secim=False, ndx_pahali=False, altin_dondu=False):
     """Hedef yüzdeler ve her değişikliğin nedeni. Değişiklikler para piyasası fonundan karşılanır."""
     w = dict(temel); n = []
     def kaydir(k, puan, neden):
@@ -80,7 +80,6 @@ def dagilim(temel, ndx_acik, altin_guclu, bist, btc, eth_yok=None, faiz=36., enf
     if faiz < enflasyon and not altin_dondu: kaydir("GOLD", 10, "Faiz enflasyonun altında; fon para kaybettirir.")
     if bist["ucuz"] and bist["yukseliyor"]: kaydir("XU", 5, "BIST dolar bazında ucuz ve yükselişte.")
     if secim: kaydir("XU", 5, "Seçime 1 yıldan az kaldı.")
-    if savas: kaydir("GOLD", 5, "Yeni ve büyük bir savaş haberi var.")
     # Çok yükseleni sat: kârı başka yere taşı
     def sat(k, hedef, puan, neden):
         puan = min(puan, w[k]); w[k] -= puan; w[hedef] += puan; n.append({"varlik": k, "puan": -puan, "neden": neden})

@@ -179,7 +179,7 @@ def main(cikti):
     bd = kurallar.bist_durumu(xu, kur); az = float(altin.iloc[-1] / altin.max() - 1); ag = kurallar.ay_ort_ustunde(altin)
     nz = kurallar.zirveden(ndx)
     w, neden = kurallar.dagilim(AY["temel_dagilim"], kal["acik"], ag, bd, btc["karar"], faiz=AY["politika_faizi"],
-                                enflasyon=AY["yillik_enflasyon"], savas=bool(yorum and yorum["savas"]),
+                                enflasyon=AY["yillik_enflasyon"],
                                 ndx_pahali=kurallar.uc_yil_farki(ndx) > .30, altin_dondu=kurallar.uc_yil_farki(altin) > .20 and not ag)
     dep = deprem()
     hareket = [{**a, "ad": BIST.get(a["kod"], a["kod"]), "borsa": "BIST"} for a in kurallar.olagandisi(B)] + \
