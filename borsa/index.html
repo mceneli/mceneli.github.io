@@ -37,7 +37,7 @@ label{display:block;margin-top:14px;color:var(--s);font-size:13px}input,select,t
 </style></head><body>
 <main id="ic"><p class="sol">Yükleniyor…</p></main>
 <nav id="nv"></nav><dialog id="dl"></dialog>
-<script src="cuzdan.js?v=17"></script>
+<script src="cuzdan.js?v=18"></script>
 <script>
 "use strict";
 const YEREL = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -405,7 +405,7 @@ function beklentiKart(c) {
   const kart = krt(kal("Tahmini kâr ve zarar"), h("div", { cls: "arl", st: "margin-top:10px" }, [["$", "Dolar"], ["₺", "Lira"], ["kur", "Dolar kuru"]].map(([s, t]) => h("button", { cls: m === s ? "on" : "", on: () => { bekSec = s; kart.replaceWith(beklentiKart(c)); } }, t))),
     h("div", { cls: "bek" }, h("span"), (m === "kur" ? ["Düşük", "Beklenen", "Yüksek"] : ["Kötü", "Beklenen", "İyi"]).map(t => h("i", {}, t)), b.flatMap(x => [h("span", {}, AD_[x.ad]), hu(x.kotu, x.d), hu(x.orta, x.d), hu(x.iyi, x.d)])),
     m === "kur" ? not(`Bugün 1 dolar ${say(kur(), 2)} ₺.`) : tl && not(`Bunun bir kısmı yalnız kur artışıdır: cüzdanının dolar değeri hiç değişmese bile lirada 1 yılda yaklaşık +${say(art, 0)} ₺ görünür.`),
-    ayr("Nasıl hesaplanıyor?", ...(m === "kur" ? [not("Türkiye ile ABD arasındaki enflasyon farkı ile kurun son 1 yıldaki gerçek artışının ortası alınır. Enflasyon ve kur her gün yenilenir, tahmin de onlarla değişir."), not("Kesin değildir. Ani bir kur sıçraması “Yüksek” sütununu da aşabilir.")]
+    ayr("Nasıl hesaplanıyor?", ...(m === "kur" ? [not(V.fon.kur_anket ? `Merkez Bankası her ay uzmanlara 12 ay sonraki doları sorar (son cevap ${say(V.fon.kur_anket.deger, 2)} ₺). Bu beklenti ile kurun son 1 yıldaki gerçek artışının ortası alınır. İkisi de kendiliğinden yenilenir.` : "Türkiye ile ABD arasındaki enflasyon farkı ile kurun son 1 yıldaki gerçek artışının ortası alınır. İkisi de kendiliğinden yenilenir."), not("Kesin değildir. 1 yıllık tahmin geçmişte ortalama %15 kadar şaştı. Ani bir kur sıçraması “Yüksek” sütununu da aşabilir.")]
       : [not("Cüzdanında bugün duran varlıkların son 1 yılda birlikte ne kadar oynadığına bakılır. Kesin değildir: 10 seferin yaklaşık 8'inde sonuç iki uç arasında kalır, kalanında daha kötü ya da daha iyi olabilir."), not("“Beklenen” için geçmişteki yüksek kazançlar kullanılmaz. Dolar olarak yılda hisselere %8, BIST'e %5, altına %4, Bitcoin'e %0 artış varsayılır. Para piyasası fonunda bugünkü faizden beklenen kur artışı düşülür. Vergi ve masraf dahil değildir.")])));
   return kart;
 }

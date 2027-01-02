@@ -11,7 +11,7 @@ TCMB = "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/"
 AYLAR = {a: i + 1 for i, a in enumerate("Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split())}
 MONTHS = {a: i + 1 for i, a in enumerate("January February March April May June July August September October November December".split())}
 # kaynak: [ekranda görünen ad, kaç gün alınamazsa uyarılır]
-ADLAR = {"faiz": ("Merkez Bankası faizi", 14), "tufe": ("Türkiye enflasyonu", 14), "ppk": ("Merkez Bankası takvimi", 45), "fed": ("Fed takvimi", 45),
+ADLAR = {"faiz": ("Merkez Bankası faizi", 14), "tufe": ("Türkiye enflasyonu", 14), "kuranket": ("Merkez Bankası dolar anketi", 30), "ppk": ("Merkez Bankası takvimi", 45), "fed": ("Fed takvimi", 45),
          "ufe": ("üretici fiyatları", 45), "bist": ("BIST 100 listesi", 30), "ndx": ("NASDAQ 100 listesi", 30), "tekno": ("teknoloji şirketleri listesi", 30), "fon": ("hisse yoğun fonlar", 45), "yenilik": ("yenilikçi şirketler listesi", 30), "ppf": ("para piyasası fonu", 45), "abd": ("ABD hisseleri listesi", 30)}
 
 def metin(u):
@@ -29,6 +29,16 @@ def tufe():
     a, y, v = max(((int(a), int(y), float(v)) for a, y, v in re.findall(r"(\d\d)-(\d{4}) (-?\d+\.\d+) -?\d+\.\d+", t)), key=lambda x: (x[1], x[0]))
     assert -5 <= v <= 300 and (dt.date.today() - dt.date(y, a, 1)).days < 120
     return {"deger": v, "ay": f"{y}-{a:02d}"}
+
+def kuranket():
+    """Merkez Bankası Piyasa Katılımcıları Anketi: 12 ay sonrası dolar/TL beklentisi (ayın ortasında yenilenir)."""
+    bu = dt.date.today(); seri = "TP.BEK.S05.C.U"
+    g = {"type": "json", "series": seri, "aggregationTypes": "last", "formulas": "0", "startDate": (bu - dt.timedelta(days=200)).strftime("01-%m-%Y"), "endDate": bu.strftime("01-%m-%Y"), "frequency": "5",
+         "decimalSeperator": ".", "decimal": "4", "dateFormat": "0", "lang": "tr", "ozelFormuller": [], "groupSeperator": False, "isRaporSayfasi": True}
+    r = urllib.request.Request("https://evds3.tcmb.gov.tr/igmevdsms-dis/fe", json.dumps(g).encode(), {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+    o = {x["Tarih"]: float(x[seri.replace(".", "_")]) for x in json.loads(urllib.request.urlopen(r, timeout=40).read())["items"] if x.get(seri.replace(".", "_"))}
+    ay = max(o); assert (bu - dt.date.fromisoformat(ay + "-01")).days < 80 and o[ay] > 0
+    return {"deger": o[ay], "ay": ay}
 
 def ufe():
     """Aylık Yİ-ÜFE değişimleri: yurt dışı hisse vergisinde alış bedeli, artış %10'u geçerse bununla büyütülür."""

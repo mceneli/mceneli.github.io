@@ -213,11 +213,16 @@ def main(cikti):
     uy = ([{**u, "zaman": simdi} for u in yeni] + uy)[:30]
 
     bil = olaylar.bilanco(onceki.get("bilanco"), set(N) | set(Y) | set(olaylar.DEVLER))
+    # Ankete göre 1 yıllık dolar/TL artışı: beklenti, anketin yapıldığı günlerdeki (ayın ilk yarısı) ortalama kura bölünür. Eskiyse kullanılmaz, uygulama enflasyon farkına döner.
+    ka = KY.get("kuranket", {}).get("d"); kur_anket = None
+    if ka and (pd.Timestamp.now() - pd.Timestamp(ka["ay"] + "-01")).days < 110:
+        o = kur[(kur.index >= ka["ay"] + "-01") & (kur.index <= ka["ay"] + "-17")]
+        if len(o) > 5 and -.1 < ka["deger"] / o.mean() - 1 < 2: kur_anket = {"artis": float(ka["deger"] / o.mean() - 1), **ka}
     cik = {"surum": 1, "olaylar": olaylar.takvim(KY), "eskiyen": kaynak.eskiyen(KY) + ([{"ad": "fon fiyatları", "gun": None}] if any((pd.Timestamp.now() - s.index[-1]).days > 12 for s in FN.values()) else []), "fonlar": FAD, "endeks": {k: u for k, u in (("NDX", "N:QQQ"), ("XU", "B:" + ENDEKS_FON)) if (u[2:] in K2 if u[0] == "N" else u[2:] in FN)}, "vergi": {**kaynak.VERGI, "ufe": (KY.get("ufe") or {"d": {}})["d"]}, "bilanco": bil, "devler": olaylar.DEVLER, "zaman": simdi, "gun": {"NDX": gun, "XU": xu.index[-1].strftime("%Y-%m-%d")},
            "tahmin": {"p": p, "haber_oncesi": ham, "sinav": sinav, "canli": puanla(kayit, ndx)},
            "ndx": {"fiyat": float(ndx.iloc[-1]), "zirve": nz, "ort200": float(ndx.iloc[-1] / ndx.tail(200).mean() - 1), "faiz10": float(tnx.iloc[-1]), "vix": float(vix.iloc[-1])},
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},
-           "btc": btc, "eth": eth, "fon": {**(onceki.get("fon", {}) if PF is None else {"kod": pf["kod"], "ad": pf["ad"], "fiyat": float(PF.iloc[-1]), "gun": float(PF.iloc[-1] / PF.iloc[-2] - 1)}), "faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
+           "btc": btc, "eth": eth, "fon": {**(onceki.get("fon", {}) if PF is None else {"kod": pf["kod"], "ad": pf["ad"], "fiyat": float(PF.iloc[-1]), "gun": float(PF.iloc[-1] / PF.iloc[-2] - 1)}), "faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"], "kur_anket": kur_anket,
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
            "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "kuantum": kuantum, "alanlar": YENILIK, "sepet": sepet, "yedek": yedek, "getiri": getiri, "kat2": kat2, "kaldirac": {"acik": False}, "alim": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": taranan, "hareketler": hareket,
            "deprem": dep, "vurkac": vurkac(onceki.get("vurkac"), yorum, dep), "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,

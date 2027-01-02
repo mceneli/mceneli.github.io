@@ -322,12 +322,13 @@
   // ---- ileriye dönük tahmini kâr/zarar (dolar). Aralık: eldeki varlıkların son 1 yıldaki günlük hareketi bugünkü ağırlıklarla birlikte işletilir (birlikte hareket böyle hesaba girer);
   // geçmiş denemede gerçek sonuç 10 seferin yaklaşık 8'inde aralıkta kaldı. Orta değer geçmiş getiriden değil, temkinli uzun dönem varsayımlarından gelir.
   const BEKLENTI = { NDX: .08, XU: .05, GOLD: .04, BTC: 0 }, UFUK = { gun: 1, hafta: 5, ay: 21, ay3: 63, ay6: 126, yil: 252 };
-  // Dolar/TL yıllık artış beklentisi: Türkiye-ABD enflasyon farkı (ABD %2,5 sayılır) ile son 1 yıldaki gerçek artışın ortası. 2006-2026 denemesinde tek başına faiz farkından, son aylardaki hızdan ve sabit kurdan daha az yanıldı (kur.py).
-  const KUR_HATA = .15; // uzun vadede beklentinin yıllık yanılma payı; aralık böylece geçmişin yaklaşık 10'da 8'ini kapsar
-  const artis = (F, fon) => { const s = F.s.TRY.filter(x => x), b = son(F, "TRY") / s[0] - 1, t = (F.gunler.length - 1) / 261; return Math.exp((Math.log(1 + b) / t + Math.log((1 + fon.enflasyon / 100) / 1.025)) / 2) - 1; };
+  // Dolar/TL yıllık artış beklentisi: Merkez Bankası anketindeki 12 ay sonrası beklenti ile son 1 yıldaki gerçek artışın ortası; anket alınamazsa onun yerine Türkiye-ABD enflasyon farkı (ABD %2,5 sayılır).
+  // 2013-2026 denemesinde 1 yıllık ortalama hata: sabit kur %25, faiz farkı %19, enflasyon farklı eski karışım %17, bu karışım %15; 2023 sonbaharından beri %8 (kur3.py, kur4.py).
+  const KUR_HATA = .1; // uzun vadede beklentinin yıllık yanılma payı; aralık böylece geçmişin yaklaşık 10'da 8'ini kapsar
+  const artis = (F, fon) => { const s = F.s.TRY.filter(x => x), b = son(F, "TRY") / s[0] - 1, t = (F.gunler.length - 1) / 261; return Math.exp((Math.log(1 + b) / t + (fon.kur_anket ? Math.log(1 + fon.kur_anket.artis) : Math.log((1 + fon.enflasyon / 100) / 1.025))) / 2) - 1; };
   function kurBeklenti(F, fon) {
     const s = F.s.TRY.filter(x => x), r = s.slice(1).map((x, i) => Math.log(x / s[i])), o = r.reduce((a, b) => a + b, 0) / r.length, v = r.reduce((a, b) => a + (b - o) ** 2, 0) / r.length * 252, k = son(F, "TRY"), m = Math.log(1 + artis(F, fon));
-    return Object.entries(UFUK).map(([ad, g]) => { const T = g / 252, e = 1.28 * Math.sqrt(v * T + (KUR_HATA * T) ** 2); return { ad, d: k, kotu: k * Math.exp(m * T - e), orta: k * Math.exp(m * T), iyi: k * Math.exp(m * T + 1.25 * e) }; }); // sert hareketler hep yukarı olduğundan üst uç daha geniş
+    return Object.entries(UFUK).map(([ad, g]) => { const T = g / 252, e = 1.28 * Math.sqrt(v * T + (KUR_HATA * T) ** 2); return { ad, d: k, kotu: k * Math.exp(m * T - e), orta: k * Math.exp(m * T), iyi: k * Math.exp(m * T + 1.5 * e) }; }); // sert hareketler hep yukarı olduğundan üst uç daha geniş
   }
   function beklenti(F, c, fon, tl) { // tl: kazanç liradan hesaplanır, sonuç yine bugünkü kurla dolar karşılığıdır
     const d = deger(F, c); if (!(d > 0) || !Object.keys(c.v).length) return null;
