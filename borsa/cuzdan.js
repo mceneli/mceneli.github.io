@@ -321,19 +321,27 @@
   }
   // ---- ileriye dönük tahmini kâr/zarar (dolar). Aralık: eldeki varlıkların son 1 yıldaki günlük hareketi bugünkü ağırlıklarla birlikte işletilir (birlikte hareket böyle hesaba girer);
   // geçmiş denemede gerçek sonuç 10 seferin yaklaşık 8'inde aralıkta kaldı. Orta değer geçmiş getiriden değil, temkinli uzun dönem varsayımlarından gelir.
-  const BEKLENTI = { NDX: .08, XU: .05, GOLD: .04, BTC: 0 }, UFUK = { gun: 1, hafta: 5, ay: 21, ay3: 63, yil: 252 };
-  function beklenti(F, c, fon) {
+  const BEKLENTI = { NDX: .08, XU: .05, GOLD: .04, BTC: 0 }, UFUK = { gun: 1, hafta: 5, ay: 21, ay3: 63, ay6: 126, yil: 252 };
+  // Dolar/TL yıllık artış beklentisi: Türkiye-ABD enflasyon farkı (ABD %2,5 sayılır) ile son 1 yıldaki gerçek artışın ortası. 2006-2026 denemesinde tek başına faiz farkından, son aylardaki hızdan ve sabit kurdan daha az yanıldı (kur.py).
+  const KUR_HATA = .15; // uzun vadede beklentinin yıllık yanılma payı; aralık böylece geçmişin yaklaşık 10'da 8'ini kapsar
+  const artis = (F, fon) => { const s = F.s.TRY.filter(x => x), b = son(F, "TRY") / s[0] - 1, t = (F.gunler.length - 1) / 261; return Math.exp((Math.log(1 + b) / t + Math.log((1 + fon.enflasyon / 100) / 1.025)) / 2) - 1; };
+  function kurBeklenti(F, fon) {
+    const s = F.s.TRY.filter(x => x), r = s.slice(1).map((x, i) => Math.log(x / s[i])), o = r.reduce((a, b) => a + b, 0) / r.length, v = r.reduce((a, b) => a + (b - o) ** 2, 0) / r.length * 252, k = son(F, "TRY"), m = Math.log(1 + artis(F, fon));
+    return Object.entries(UFUK).map(([ad, g]) => { const T = g / 252, e = 1.28 * Math.sqrt(v * T + (KUR_HATA * T) ** 2); return { ad, d: k, kotu: k * Math.exp(m * T - e), orta: k * Math.exp(m * T), iyi: k * Math.exp(m * T + 1.25 * e) }; }); // sert hareketler hep yukarı olduğundan üst uç daha geniş
+  }
+  function beklenti(F, c, fon, tl) { // tl: kazanç liradan hesaplanır, sonuç yine bugünkü kurla dolar karşılığıdır
     const d = deger(F, c); if (!(d > 0) || !Object.keys(c.v).length) return null;
     const getiri = k => { const s = F.s[k] || [], r = []; let o = null, n = 0; for (const p of s) { r.push(o && p ? (n++, p / o - 1) : 0); if (p) o = p; } return [r, n]; };
-    const top = []; let mu = 0;
+    const top = [], kur = F.s.TRY.map((x, i, a) => i && x && a[i - 1] ? x / a[i - 1] - 1 : 0), ar = artis(F, fon); let mu = 0, dis = 0, toplamW = 0; // dis: kurdaki sürprizden etkilenen pay
     for (const [k, h] of Object.entries(c.v)) {
       const t = seri(k), w = (deger1(F, k, h) + h.b) / d, kv = k.startsWith("N:") || vk(k) && !t.startsWith("B:") ? "NDX" : vk(k) ? "XU" : kova(k); let [r, n] = getiri(t);
       if (n < 120 && t !== kv) { const kat = kv === "NDX" ? 2.5 : 1.5; r = getiri(kv)[0].map(x => x * kat); } // yeni halka açılan: geçmişi kısa, endeksten oynak sayılır
-      r.forEach((x, i) => { top[i] = (top[i] || 0) + w * x; });
-      mu += w * (kv === "FON" ? (1 + fon.net_yil) / (1 + fon.enflasyon / 100) - 1 : BEKLENTI[kv] ?? 0);
+      r.forEach((x, i) => { top[i] = (top[i] || 0) + w * (tl ? (1 + x) * (1 + (kur[i] || 0)) - 1 : x); }); toplamW += w; if ((kv === "FON") !== !!tl) dis += w;
+      const y = kv === "FON" ? (1 + fon.net_yil) / (1 + ar) - 1 : BEKLENTI[kv] ?? 0; mu += w * (tl ? (1 + y) * (1 + ar) - 1 : y);
     }
+    if (tl) { const n = 1 - toplamW; kur.forEach((x, i) => { top[i] = (top[i] || 0) + n * x; }); mu += n * ar; dis += n; } // nakit dolar durur; kaldıraç borcu da dolardır
     const r = top.slice(1), ort = r.reduce((a, b) => a + b, 0) / r.length, v = r.reduce((a, b) => a + (b - ort) ** 2, 0) / r.length * 252;
-    return Object.entries(UFUK).map(([ad, g]) => { const T = g / 252, m = (mu - v / 2) * T, s = 1.28 * Math.sqrt(v * T + (.05 * T) ** 2), q = x => Math.exp(x) - 1; return { ad, orta: d * q(m + v * T / 2), kotu: d * q(m - s), iyi: d * q(m + s), d }; });
+    return Object.entries(UFUK).map(([ad, g]) => { const T = g / 252, m = (Math.log(1 + mu) - v / 2) * T, s = 1.28 * Math.sqrt(v * T + (.05 * T) ** 2 + (dis * KUR_HATA * T) ** 2), q = x => Math.exp(x) - 1; return { ad, orta: d * q(m + v * T / 2), kotu: d * q(m - s), iyi: d * q(m + s), d }; });
   }
   // ---- aylık özet: ay "2027-01". Değer izi (c.iz), eklenen para ve o ayın işlemlerinden hesaplanır; her şey dolar. ----
   function ayOzet(F, c, ay) {
@@ -351,5 +359,5 @@
     const s = Object.entries(l).sort((a, b) => b[1] - a[1]), nd = [fiyat("NDX", ilkG), sonP("NDX")];
     return { ay, bitti, bas, son: son1, giris, kar, oran: kar / Math.max(1, bas + giris), ndx: nd[0] ? nd[1] / nd[0] - 1 : null, iyi: s.filter(a => a[1] > 0).slice(0, 3), kotu: s.filter(a => a[1] < 0).slice(-3).reverse(), islem: ayIs.length, kom: ayIs.reduce((t, i) => t + (i.kom || 0), 0) };
   }
-  g.Cuzdan = { canliKur, damgala, birlestir, gercek, endeks, dilimle, ayOzet, beklenti, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, vk, parabol, vkCikis, vkEmirler, vkUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
+  g.Cuzdan = { canliKur, damgala, birlestir, gercek, endeks, dilimle, ayOzet, beklenti, kurBeklenti, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, vk, parabol, vkCikis, vkEmirler, vkUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
 })(typeof window === "undefined" ? globalThis : window);
