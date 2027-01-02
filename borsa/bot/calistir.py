@@ -32,11 +32,12 @@ def fon_endeksi(gunler, fon=None, onceki=None):
         if f and t and pd.Timestamp(g) in s.index: return s * (f * t / s[pd.Timestamp(g)])
     return s
 
+ENDEKS_FON = "DZE"  # BIST 100 endeksini izleyen TEFAS fonu: endeks doğrudan alınamadığı için küçük cüzdanda bu alınır
 def fon_oku(kod, dosya):
     """Fonun günlük fiyatı; TEFAS'a ulaşılamazsa son başarılı çalışmada saklanan fiyatlar (en çok 30 gün eski)."""
     try: return kaynak.fon_fiyat(kod)
     except Exception as e:
-        x = oku(dosya, []); s = pd.Series({pd.Timestamp(m * 60, unit="s").normalize(): v for m, v in x}, dtype=float).sort_index()
+        x = max(oku(dosya, []), oku(pathlib.Path(__file__).with_name("tohum") / f"B_{kod}.json", []), key=lambda l: (len(l) >= 200, l[-1][0] if l else 0)); s = pd.Series({pd.Timestamp(m * 60, unit="s").normalize(): v for m, v in x}, dtype=float).sort_index()
         if len(s) < 200 or (pd.Timestamp.now() - s.index[-1]).days > 30: raise
         print("fon fiyatı saklanandan alındı:", kod, type(e).__name__, s.index[-1].date()); return s
 
@@ -87,10 +88,10 @@ def main(cikti):
         if k[1:2] == ":" and k[2:] not in eski_fon and k[2:] not in KAT2.values(): gor.setdefault(k, bg.isoformat())
     gor |= {"N:" + k: bg.isoformat() for d in (N, Y) for k in d} | {"B:" + k: bg.isoformat() for k in B}
     for k in [k for k, g in gor.items() if (bg - dt.date.fromisoformat(g)).days > 400]: del gor[k]
-    es = veri.toplu(sorted(k[2:] for k in gor if k[0] == "N" and k[2:] not in N and k[2:] not in Y and k[2:] not in K2), 5.2); eb = veri.toplu(sorted(k[2:] + ".IS" for k in gor if k[0] == "B" and k[2:] not in B), 5.2)
+    es = veri.toplu(sorted({"QQQ"} | {k[2:] for k in gor if k[0] == "N" and k[2:] not in N and k[2:] not in Y and k[2:] not in K2}), 5.2); eb = veri.toplu(sorted(k[2:] + ".IS" for k in gor if k[0] == "B" and k[2:] not in B), 5.2)
     K2 = pd.concat([K2] + [kapanmis(s, 21).rename(k) for k, s in es.items()], axis=1).sort_index(); EB = {k[:-3]: kapanmis(s, 16) for k, s in eb.items()}; EAD = {k[:-3]: s.attrs["ad"][:28] for k, s in eb.items()}
     secili = (KY.get("fon") or {"d": []})["d"]
-    for a in secili + [{"kod": k, "ad": v} for k, v in eski_fon.items() if k not in {x["kod"] for x in secili}][:15]:
+    for a in [{"kod": ENDEKS_FON, "ad": f"BIST 100 endeks fonu ({ENDEKS_FON})"}] + secili + [{"kod": k, "ad": v} for k, v in eski_fon.items() if k != ENDEKS_FON and k not in {x["kod"] for x in secili}][:15]:
         try: FN[a["kod"]] = fon_oku(a["kod"], cikti / f"b/B_{a['kod']}.json"); FAD[a["kod"]] = a["ad"]
         except Exception as e: print("fon fiyatı alınamadı:", a["kod"], type(e).__name__)
     FN = {k: s for k, s in FN.items() if len(s) > 200}; secili = [a["kod"] for a in secili if a["kod"] in FN]
@@ -100,6 +101,7 @@ def main(cikti):
     ABD_AD = {k: s.attrs["ad"].split(",")[0].replace(" Inc.", "").replace(" Corporation", "").replace(" Holdings", "")[:28] for h in (es, nh, yh) for k, s in h.items()} | {"SPCX": "SpaceX", "IBM": "IBM", "GOOGL": "Google (Alphabet)", "TSM": "TSMC"}
     son2 = N.index[-1]  # fiyatı güncel olmayan (kapanmış olabilecek) 2x fonlar listeye girmez
     kat2 = {("NDX" if a == "NDX" else "N:" + a): "N:" + f for a, f in KAT2.items() if f in K2 and K2[f].last_valid_index() == son2 and (a == "NDX" or a in N or a in Y)}
+    ABD_AD["QQQ"] = "NASDAQ 100 fonu (QQQ)"
     ABD_AD |= {f: f"{'NASDAQ 100' if a == 'NDX' else ABD_AD.get(a, a)} 2x" for a, f in KAT2.items()}
 
     X = model.ozellikler(ndx, vix, tnx, irx); p, sinav = {}, {}
@@ -191,7 +193,7 @@ def main(cikti):
     uy = ([{**u, "zaman": simdi} for u in yeni] + uy)[:30]
 
     bil = olaylar.bilanco(onceki.get("bilanco"), set(N) | set(Y) | set(olaylar.DEVLER))
-    cik = {"surum": 1, "olaylar": olaylar.takvim(KY), "eskiyen": kaynak.eskiyen(KY), "fonlar": FAD, "vergi": {**kaynak.VERGI, "ufe": (KY.get("ufe") or {"d": {}})["d"]}, "bilanco": bil, "devler": olaylar.DEVLER, "zaman": simdi, "gun": {"NDX": gun, "XU": xu.index[-1].strftime("%Y-%m-%d")},
+    cik = {"surum": 1, "olaylar": olaylar.takvim(KY), "eskiyen": kaynak.eskiyen(KY) + ([{"ad": "fon fiyatları", "gun": None}] if any((pd.Timestamp.now() - s.index[-1]).days > 12 for s in FN.values()) else []), "fonlar": FAD, "endeks": {k: u for k, u in (("NDX", "N:QQQ"), ("XU", "B:" + ENDEKS_FON)) if (u[2:] in K2 if u[0] == "N" else u[2:] in FN)}, "vergi": {**kaynak.VERGI, "ufe": (KY.get("ufe") or {"d": {}})["d"]}, "bilanco": bil, "devler": olaylar.DEVLER, "zaman": simdi, "gun": {"NDX": gun, "XU": xu.index[-1].strftime("%Y-%m-%d")},
            "tahmin": {"p": p, "haber_oncesi": ham, "sinav": sinav, "canli": puanla(kayit, ndx)},
            "ndx": {"fiyat": float(ndx.iloc[-1]), "zirve": nz, "ort200": float(ndx.iloc[-1] / ndx.tail(200).mean() - 1), "faiz10": float(tnx.iloc[-1]), "vix": float(vix.iloc[-1])},
            "altin": {"fiyat": float(altin.iloc[-1]), "zirve": az, "guclu": ag}, "bist": {**bd, "fiyat": float(xu.iloc[-1])},

@@ -37,7 +37,7 @@ label{display:block;margin-top:14px;color:var(--s);font-size:13px}input,select,t
 </style></head><body>
 <main id="ic"><p class="sol">Yükleniyor…</p></main>
 <nav id="nv"></nav><dialog id="dl"></dialog>
-<script src="cuzdan.js?v=11"></script>
+<script src="cuzdan.js?v=12"></script>
 <script>
 "use strict";
 const YEREL = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -94,7 +94,7 @@ function yedekAc() {
   pencere(h("h1", {}, "Yedekten aç"), sol("Eski telefonunda kopyaladığın kodu yapıştır."), t, hat, btn("Aç", () => {
     try {
       const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.value.trim()), x => x.charCodeAt(0)))); if (!gecerli(c)) throw 0;
-      c.id = C.yeni("", 0).id; D.sira.push(c); D.secili = c.id; C.guncelle(F, c); kaydet(); kapat(); git("ev");
+      c.id = C.yeni("", 0).id; D.sira.push(c); D.secili = c.id; C.urune(F, c, V.endeks); C.guncelle(F, c); kaydet(); kapat(); git("ev");
     } catch (e) { hat.textContent = "Bu kod okunamadı. Tamamını kopyaladığından emin ol."; }
   }), btn("Geri", () => cz() ? cuzdanlar() : yeniCuzdan(true), "iki"));
 }
@@ -140,6 +140,7 @@ function varlik(k) {
   pencere(str(h("h1", { st: "margin:0" }, ad(k)), logo(k)), h("p", { cls: "sol", st: "margin:6px 0 2px" }, t[1] === ":" ? (t[0] === "B" ? (V.fonlar || {})[t.slice(2)] ? "Hisse yoğun fon, TEFAS kodu " : "BIST " : "ABD ") + t.slice(2) : t === "FON" && V.fon.kod ? V.fon.ad + " fonu, TEFAS kodu " + V.fon.kod : "") , detay(k),
     x && krt(h("div", { cls: "ozt" }, satr("Cüzdanındaki değer", para(d)), satr("Kâr / zarar", pr(d - x.m) + " (" + yz(d / x.m - 1) + ")", rk(d - x.m)), adetli(k) && satr("Miktar", adt(k, x.u)), satr("Ödediğin", para(x.m)), adetli(k) && kal2 === 1 && satr("Ortalama maliyet", fy(t, (tlMi(t) ? x.tl : x.m) / x.u)), kal2 > 1 && satr("Sıfırlanma fiyatı", fy(t, x.b / x.u), "ki"), satr("Portföydeki payı", "%" + say(d / C.deger(F, c) * 100, 1))), kal2 > 1 && h("p", { cls: "sol", st: "margin-top:8px" }, "Borçla alındı: fiyat sıfırlanma fiyatına inerse bu para biter.")),
     c.emir.some(e => C.seri(e.k) === t) && krt(kal("Bekleyen emirler"), c.emir.filter(e => C.seri(e.k) === t).map(e => emirSat(e, () => varlik(k)))),
+    (V.endeks || {})[k] && F.s[V.endeks[k]] ? [h("p", { cls: "sol", st: "margin-top:12px" }, "Endeks doğrudan alınamaz. Onu izleyen " + ad(V.endeks[k]) + " alınır."), btn(V.endeks[k].slice(2) + " al", () => emirPencere(V.endeks[k], "AL"), "al")] :
     x ? h("div", { cls: "cift" }, btn("Al", () => emirPencere(k, "AL"), "al"), btn("Sat", () => emirPencere(k, "SAT"), "st")) : btn("Al", () => emirPencere(k, "AL"), "al"),
     (() => {
       const g = V.getiri && V.getiri[k], o = hisBul(k), a = C.asil(V, k), f = V.kat2 && V.kat2[k], l = [t === "GOLD" && not("Gram fiyatı, dünya ons fiyatı ve dolar kurundan hesaplanır. Kuyumcuda ya da Midas'ta farklı olabilir."), t === "FON" && not("Grafik fonun gerçek fiyatıdır. Cüzdanda kazançtan %17,5 vergi kesintisi düşülür."), g && getSat(g), o && o.haber && h("p", { cls: "sol", st: "margin-top:8px" }, "Haber: " + o.haber),
@@ -325,7 +326,7 @@ const hisBul = k => [...V.guclu, ...V.yildiz, ...V.yenilik].find(o => "N:" + o.k
 // Özet: pay başına tek satır
 function emirOzet(c, e) {
   const sat = e.filter(a => a.y === "SAT"), al = e.filter(a => a.y === "AL"), top = l => l.reduce((t, a) => t + a.d, 0), fn = a => (V.fonlar || {})[a.k.slice(2)], say2 = l => l.length > 1 ? [[l.filter(a => !fn(a)).length, " hisse"], [l.filter(fn).length, " fon"]].filter(x => x[0]).map(x => x.join("")).join(", ") : ad(l[0].k), kom = e.reduce((t, a) => t + C.komisyon(c, a.k), 0);
-  const sr = (y, t, l) => l.length > 0 && str(h("span", {}, et(y), " " + t + (["NASDAQ", "BIST"].includes(t) ? ": " + say2(l) : "")), h("span", { cls: "kal" }, para(top(l))));
+  const sr = (y, t, l) => l.length > 0 && str(h("span", {}, et(y), " " + (l.length === 1 && Object.values(V.endeks || {}).includes(l[0].k) ? ad(l[0].k) : t + (["NASDAQ", "BIST"].includes(t) ? ": " + say2(l) : ""))), h("span", { cls: "kal", st: "white-space:nowrap" }, para(top(l))));
   const G = [["NDX", "NASDAQ"], ["XU", "BIST"], ["GOLD", "Altın"], ["BTC", "Kripto"], ["FON", "Para piyasası fonu"]];
   return h("div", { st: "display:grid;gap:10px;margin-top:12px" }, ...[["SAT", sat], ["AL", al]].flatMap(([y, l]) => G.map(([k, t]) => sr(y, t, l.filter(a => C.kova(a.k) === k)))).filter(Boolean), ...V.dagilim.nedenler.filter(q => q.puan < 0 && sat.some(a => C.kova(a.k) === q.varlik)).map(q => sol(q.neden)), kom > 0 && sol("Komisyon " + para(kom)));
 }
@@ -496,7 +497,7 @@ async function cuzdanlariIsle() {
   const b = {}, atla = []; await Promise.all(Object.entries(son).map(async ([t, s]) => { try { b[t] = await Promise.race([emirBar(t, s), new Promise((_, r) => setTimeout(r, 6000))]); } catch (e) { atla.push(t); } }));
   const bl = f => Object.fromEntries(Object.entries(b).filter(x => kripto(x[0]) === f));
   // Bir cüzdandaki hata diğerlerini ve sayfayı durdurmaz; hatalı cüzdan eski haliyle kalır.
-  D.sira = D.sira.map(c => { const y = JSON.stringify(c); try { C.emirIsle(F, c, bl(true)); C.guncelle(F, c, atla); C.emirIsle(F, c, bl(false)); C.izle(F, c); return c; } catch (e) { console.error(e); return JSON.parse(y); } }); kaydet();
+  D.sira = D.sira.map(c => { const y = JSON.stringify(c); try { C.urune(F, c, V.endeks); C.emirIsle(F, c, bl(true)); C.guncelle(F, c, atla); C.emirIsle(F, c, bl(false)); C.izle(F, c); return c; } catch (e) { console.error(e); return JSON.parse(y); } }); kaydet();
 }
 async function yenile() { if (document.visibilityState !== "visible" || !F) return; await canliYukle(); await cuzdanlariIsle(); if (!dl.open && cz()) { const y = scrollY; ciz(); scrollTo(0, y); } }
 async function yukle() {

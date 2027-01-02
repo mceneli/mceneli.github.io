@@ -95,6 +95,17 @@
   }
   // Açılışta: bölünme/bedelsiz düzeltmesi, kaldıraçlı pozisyonun sıfırlanması, günlük değer izi.
   // atla: bekleyen emirlerinin fiyat geçmişi alınamayan varlıklar; stop emri çalışmış olabilir, şimdilik sıfırlama yapılmaz.
+  // Endeks doğrudan alınamaz: eldeki endeks (ve emirleri, geçmişi) aynı değerle onu izleyen gerçek ürüne çevrilir.
+  function urune(F, c, endeks) {
+    for (const [e, y] of Object.entries(endeks || {})) {
+      const a = son(F, e), b = son(F, y); if (!(a > 0 && b > 0)) continue; const o = a / b, h = c.v[e];
+      for (const i of c.islem) if (i && i.k === e) { i.k = y; if (i.u) i.u *= o; if (i.p) i.p /= o; }
+      for (const i of Array.isArray(c.emir) ? c.emir : []) if (i && i.k === e) { i.k = y; i.f /= o; if (i.u) i.u *= o; i.rg = F.gunler[F.gunler.length - 1]; i.rp = kapanis(F, y); }
+      if (!h) continue; const z = c.v[y]; h.u *= o; h.oto = 1;
+      if (z) { z.u += h.u; z.b += h.b; z.m += h.m; z.tl = (z.tl || 0) + (h.tl || h.m * son(F, "TRY")); if (h.ilk < z.ilk) z.ilk = h.ilk; } else c.v[y] = { ...h, rg: F.gunler[F.gunler.length - 1], rp: kapanis(F, y) };
+      delete c.v[e];
+    }
+  }
   function guncelle(F, c, atla = []) {
     const G = F.gunler, sonG = G[G.length - 1], olay = [];
     c.bildir = Array.isArray(c.bildir) ? c.bildir : []; c.emir = (Array.isArray(c.emir) ? c.emir : []).filter(e => e && typeof e.k === "string" && F.s[seri(e.k)] && e.f > 0 && isFinite(e.son) && (e.y === "AL" ? e.d > 0 : e.y === "SAT" && e.u > 0) && (e.tip === "limit" || e.tip === "stop"));
@@ -136,6 +147,7 @@
     if (k === "NDX") return l.map(x => x.y ? { ...x, w: x.w * (1 - s / 2) } : x); // yenilikçi küçük şirketlerin payı yarıya kadar iner
     return f.length && s > 0 ? [...l.map(x => ({ ...x, w: x.w * (1 - s) })), ...f.map(x => ({ ...x, w: x.w * s }))].filter(x => x.w > 1e-6) : l;
   }
+  const urun = (F, sec, k) => { const y = sec && sec.endeks && sec.endeks[k]; return y && son(F, y) != null ? y : k; }; // endeksi izleyen alınabilir ürün
   function bol(F, c, k, hedefTutar, sec, satilan = []) { // k payını hangi hisselere böleceğiz? Yetmiyorsa endeks.
     let l = sepetle(sec, k, deger(F, c)).filter(x => son(F, x.k) != null);
     if (satilan.length) { // satılanın yerine sıradaki adayı koy
@@ -150,10 +162,11 @@
       const t = l.reduce((q, x) => q + x.w, 0), i = l.findIndex(x => hedefTutar * x.w / t < enAz(c, x.k)); if (i < 0) { l = l.map(x => ({ ...x, d: hedefTutar * x.w / t })); break; }
       let z = 0; l.forEach((x, j) => { if (x.w <= l[z].w) z = j; }); l = l.filter((_, j) => j !== z);
     }
-    return l.length >= 3 ? l : [{ k, d: hedefTutar }];
+    return l.length >= 3 ? l : [{ k: urun(F, sec, k), d: hedefTutar }];
   }
   function cikisNedeni(F, c, k, sec) {
     const x = c.v[k]; if (!x || !x.oto || k[1] !== ":") return null;
+    if (sec && Object.values(sec.endeks || {}).includes(k)) return null; // endeks fonu: hisse kuralları uygulanmaz
     const a = asil(sec, k), h = a || k;
     if (a) return "2x yerine düz almaya geçiliyor";
     if (sec && sec.uzak && sec.uzak.includes(h)) return "Haberler işinin kötüleştiğini söylüyor";
@@ -170,18 +183,18 @@
     const grup = k => Object.keys(kalan).filter(a => kova(a) === k && kalan[a] > 0), top = k => grup(k).reduce((t, a) => t + kalan[a], 0);
     const alis = [];
     for (const k of TEMEL) if (k !== "FON") {
-      const T = V * (hedef[k] || 0) / 100, hisseli = k === "NDX" || k === "XU";
+      const T = V * (hedef[k] || 0) / 100, hisseli = k === "NDX" || k === "XU", pk = urun(F, sec, k);
       const satilan = [];
       for (const a of grup(k)) { const n = cikisNedeni(F, c, a, sec); if (n) { satEkle(a, kalan[a], n); if (!n.includes("geçiliyor")) satilan.push(a); } }
       const bant = V * (k === "BTC" ? 0.05 : Math.min(0.05, (hedef[k] || 0) / 200)); // küçük paylarda sapma sınırı payın yarısı
       const fark = top(k) - T; // pay fazlaysa önce endeks, sonra en büyük satılır
-      if ((hedef[k] && fark > bant) || (!hedef[k] && fark > 1)) { let f = fark; for (const a of grup(k).sort((a, b) => a === k ? -1 : b === k ? 1 : kalan[b] - kalan[a])) { if (f < Math.max(1, V * 0.01) && hedef[k]) break; const x = Math.min(kalan[a], f); satEkle(a, x, (((sec && sec.dagilim && sec.dagilim.nedenler) || []).find(q => q.varlik === k && q.puan < 0) || {}).neden || "Payı hedefin üstünde"); e.length && (e[e.length - 1].fazla = 1); f -= x; } }
+      if ((hedef[k] && fark > bant) || (!hedef[k] && fark > 1)) { let f = fark; for (const a of grup(k).sort((a, b) => a === k || a === pk ? -1 : b === k || b === pk ? 1 : kalan[b] - kalan[a])) { if (f < Math.max(1, V * 0.01) && hedef[k]) break; const x = Math.min(kalan[a], f); satEkle(a, x, (((sec && sec.dagilim && sec.dagilim.nedenler) || []).find(q => q.varlik === k && q.puan < 0) || {}).neden || "Payı hedefin üstünde"); e.length && (e[e.length - 1].fazla = 1); f -= x; } }
       let liste = [{ k: k === "BTC" ? "BTC@2" : k, d: T }]; // Bitcoin 2x alınır
       if (k === "BTC" && T > 0 && c.islem.some(i => i.y !== "AL" && kova(i.k) === "BTC" && Date.parse(bugun(F)) - Date.parse(i.t) < 30 * 864e5)) continue; // yeni satıldıysa hemen geri alma
       if (hisseli && T > 0) {
         liste = bol(F, c, k, T, sec, satilan);
         // Eldeki endeksi hisselere çevir
-        if (liste.length > 1 && kalan[k] > komisyon(c, k) * 10 && kalan[k] >= T * 0.2) satEkle(k, kalan[k], "Yerine hisseler alınacak");
+        for (const q of new Set([k, pk])) if (liste.length > 1 && kalan[q] > komisyon(c, q) * 10 && kalan[q] >= T * 0.2) satEkle(q, kalan[q], "Yerine hisseler alınacak");
       }
       const acik = T - top(k) - (c.emir || []).reduce((t, a) => t + (a.y === "AL" && kova(a.k) === k ? a.d : 0), 0);
       if (acik < 5.5 || !(top(k) < 0.01 || acik > bant || e.some(a => a.y === "SAT" && kova(a.k) === k && !a.fazla))) continue;
@@ -236,5 +249,5 @@
     const s = Object.entries(l).sort((a, b) => b[1] - a[1]), nd = [fiyat("NDX", ilkG), sonP("NDX")];
     return { ay, bitti, bas, son: son1, giris, kar, oran: kar / Math.max(1, bas + giris), ndx: nd[0] ? nd[1] / nd[0] - 1 : null, iyi: s.filter(a => a[1] > 0).slice(0, 3), kotu: s.filter(a => a[1] < 0).slice(-3).reverse(), islem: ayIs.length, kom: ayIs.reduce((t, i) => t + (i.kom || 0), 0) };
   }
-  g.Cuzdan = { gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, guncelle, izle, emirler, uygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
+  g.Cuzdan = { gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
 })(typeof window === "undefined" ? globalThis : window);

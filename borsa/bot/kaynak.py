@@ -144,7 +144,10 @@ def yenilik():
     assert 20 <= len(o) <= 90; return o
 
 # ---- hisse senedi yoğun fonlar (TEFAS) ----
+KAPALI = False  # TEFAS bu çalışmada hiç yanıt vermediyse kalan istekler beklemeden geçilir
 def tefas(yol, govde):
+    global KAPALI
+    if KAPALI: raise ConnectionError("TEFAS kapalı")
     for i in range(3):
         try:
             r = urllib.request.Request("https://www.tefas.gov.tr/api/funds/" + yol, json.dumps({"dil": "TR", **govde}).encode(),
@@ -152,7 +155,7 @@ def tefas(yol, govde):
             with urllib.request.urlopen(r, timeout=40) as y: return json.loads(y.read()).get("resultList") or []
         except Exception as e:
             hata = e; time.sleep(25 if getattr(e, "code", 0) == 429 else 2)
-    raise hata
+    KAPALI = not getattr(hata, "code", 0); raise hata
 
 def fon_fiyat(kod):
     s = pd.Series({a["tarih"]: a["fiyat"] for a in tefas("fonFiyatBilgiGetir", {"fonKodu": kod, "periyod": 60})}, dtype=float); s.index = pd.to_datetime(s.index)
