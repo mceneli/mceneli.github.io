@@ -1,8 +1,9 @@
 // Sanal cüzdan hesapları. Her şey dolar cinsindendir ve yalnız bu telefonda saklanır.
 (function (g) {
   const TEMEL = ["NDX", "XU", "GOLD", "FON", "BTC"];
-  const kova = k => k.startsWith("B:") ? "XU" : k.startsWith("N:") ? "NDX" : k.startsWith("ETH") || k.startsWith("BTC") ? "BTC" : k;
-  const seri = k => k.split("@")[0];
+  const vk = k => k.endsWith("#v"); // vur-kaç alımı: ana portföyden ayrı tutulur
+  const kova = k => vk(k) ? "VK" : k.startsWith("B:") ? "XU" : k.startsWith("N:") ? "NDX" : k.startsWith("ETH") || k.startsWith("BTC") ? "BTC" : k;
+  const seri = k => k.split(/[@#]/)[0];
   // F.canli: gün içi dolar fiyatları {varlik: fiyat}; yoksa son kapanış kullanılır.
   const son = (F, k) => (F.canli && F.canli[seri(k)]) || kapanis(F, k);
   const bugun = F => F.canliGun || F.gunler[F.gunler.length - 1];
@@ -229,9 +230,53 @@
     return kom > tutar * 0.01 ? { e, yap: false, neden: "Masrafı faydasından büyük olacağı için beklemede." } : { e, yap: true };
   }
   function otoUygula(F, c, hedef, sec) {
-    if (!c.oto || !c.oto.acik) return null; const k = otoKarar(F, c, hedef, sec); if (!k.yap) return null;
+    if (!c.oto || !c.oto.acik) return null; if (!(sec && sec.zaman && Date.now() - Date.parse(sec.zaman) > 4 * 864e5)) vkUygula(F, c, vkEmirler(F, c, sec).e); const k = otoKarar(F, c, hedef, sec); if (!k.yap) return null;
     const n0 = c.islem.length, h = uygula(F, c, k.e), y = c.islem.slice(0, c.islem.length - n0); for (const i of y) i.tip = "oto";
     c.oto = { acik: true, son: bugun(F), hedef: JSON.stringify(hedef), giris: (c.giris || []).length, rapor: { sa: simdi(), n: y.length, kom: y.reduce((t, i) => t + (i.kom || 0), 0) } }; return h || y.length;
+  }
+  // ---- vur-kaç (seçenek, kapalı başlar): c.vk = { acik, olay: {olay kimliği: alış günü} }. Pay en çok paranın %2'si; iki yönlü komisyon işlemin %2'sini geçerse alınmaz. ----
+  const VK_PAY = 0.02, VK_GUN = 21, VK_PENCERE = 96 * 60;
+  const vkEnAz = (c, k) => Math.max(10, 2 * komisyon(c, k) / 0.02);
+  // Son 7 günlük kapanışın logaritmasına parabol oturtulur: b bugünkü eğim, a eğimin değişimi (eksiyse yükseliş yavaşlıyor).
+  function parabol(f) {
+    const n = f.length, x = f.map((_, i) => i - n + 1), y = f.map(Math.log), t = p => x.reduce((q, v) => q + v ** p, 0), ty = p => x.reduce((q, v, i) => q + v ** p * y[i], 0);
+    const M = [[t(4), t(3), t(2), ty(2)], [t(3), t(2), t(1), ty(1)], [t(2), t(1), n, ty(0)]];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (j !== i) { const o = M[j][i] / M[i][i]; for (let k = i; k < 4; k++) M[j][k] -= o * M[i][k]; }
+    return { a: M[0][3] / M[0][0], b: M[1][3] / M[1][1] };
+  }
+  // Satış kuralı. f: kapanışlar (alıştan önceki günler dahil), i0: alıştan sonraki ilk kapanışın sırası, oran: güncel fiyat / alış fiyatı.
+  function vkCikis(f, i0, oran) {
+    if (oran <= 0.9) return "Alış fiyatının %10 altına indi";
+    let tepe = 0; for (let i = Math.max(i0, 6); i < f.length; i++) { // arada uygulama açılmadıysa kaçan satış işareti de geçerlidir
+      const { a, b } = parabol(f.slice(i - 6, i + 1)); tepe = Math.max(tepe, b);
+      if (b <= 0) return "Yükseliş bitti, yön aşağı döndü"; if (a < 0 && b < tepe / 2) return "Yükseliş yavaşladı, tepeye yakın";
+    }
+    return f.length - i0 >= VK_GUN ? "21 işlem günü doldu" : null;
+  }
+  function vkEmirler(F, c, sec) {
+    const o = c.vk || {}, V = deger(F, c), e = [], G = F.gunler, bu = bugun(F); let elde = 0, not = null;
+    for (const [k, h] of Object.entries(c.v)) if (vk(k)) {
+      const s = F.s[seri(k)], d = deger1(F, k, h); elde += d; if (!s) continue; const T = F.s.TRY, tl = tlMi(k), f = []; let i0 = null;
+      for (let i = 0; i < G.length; i++) if (s[i] != null) { const p = tl ? s[i] * T[i] : s[i]; if (f.length && Math.abs(p / f[f.length - 1] - 1) < 1e-4) continue; /* tatil günü tekrar eden fiyat */ if (i0 == null && Date.parse(G[i]) / 6e4 + (tl ? 900 : 1260) > h.sa) i0 = f.length; f.push(p); }
+      const n = vkCikis(f, i0 == null ? f.length : i0, d / Math.max(0.01, h.m - komisyon(c, k))); if (n) e.push({ y: "SAT", k, d, oran: 1, n });
+    }
+    if (o.acik) for (const a of (sec && sec.vurkac) || []) {
+      const dk = simdi(); if ((o.olay || {})[a.id] || dk < a.dk || dk > a.dk + VK_PENCERE) continue;
+      let l = a.liste.filter(k => son(F, k) != null && !c.v[k + "#v"]); if (!l.length) continue;
+      const bos = Math.min(V * VK_PAY - elde, ayrilabilir(F, c, "")), n = Math.min(l.length, Math.floor(bos / vkEnAz(c, l[0]) + 1e-9));
+      if (n < 1) { not = { olay: a, tur: "küçük", gerek: vkEnAz(c, l[0]) / VK_PAY }; continue; }
+      const acik = l.filter(k => F.canliDk && F.canliDk[k] > a.dk); if (!acik.length) { not = { olay: a, tur: "bekle" }; continue; } // olaydan sonraki ilk fiyat beklenir
+      l = acik.filter(k => { const q = kapanis(F, k); return !(k[0] === "B" && F.canli && F.canli[k] && q && F.canli[k] / q > 1.095); }).slice(0, n); // tavandaki hisse alınamaz
+      for (const k of l) e.push({ y: "AL", k: k + "#v", d: bos / l.length, n: a.ad, olay: a.id }); elde += l.length ? bos : 0;
+    }
+    return { e, not, elde };
+  }
+  function vkUygula(F, c, l) {
+    for (const a of l) {
+      const h = a.y === "SAT" ? sat(F, c, a.k, 1) : alKaynakli(F, c, a.k, a.d); if (h) return h; c.islem[0].tip = "vk";
+      if (a.olay) c.vk = { ...c.vk, olay: { ...(c.vk.olay || {}), [a.olay]: bugun(F) } };
+    }
+    return null;
   }
   // ---- vergi ve masraf tahmini. ABD hissesi (ve ABD fonuyla alınan altın) kazancı lira üstünden yıllık beyan edilir; BIST hissesi ve hisse yoğun fon %0, kripto için özel vergi yok, para piyasası fonunun stopajı getirisinden düşülmüş. ----
   const ayi = g => new Date(g * 864e5).toISOString().slice(0, 7), ayEk = (a, n) => { const [y, m] = a.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
@@ -264,5 +309,5 @@
     const s = Object.entries(l).sort((a, b) => b[1] - a[1]), nd = [fiyat("NDX", ilkG), sonP("NDX")];
     return { ay, bitti, bas, son: son1, giris, kar, oran: kar / Math.max(1, bas + giris), ndx: nd[0] ? nd[1] / nd[0] - 1 : null, iyi: s.filter(a => a[1] > 0).slice(0, 3), kotu: s.filter(a => a[1] < 0).slice(-3).reverse(), islem: ayIs.length, kom: ayIs.reduce((t, i) => t + (i.kom || 0), 0) };
   }
-  g.Cuzdan = { gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
+  g.Cuzdan = { gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, vk, parabol, vkCikis, vkEmirler, vkUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
 })(typeof window === "undefined" ? globalThis : window);

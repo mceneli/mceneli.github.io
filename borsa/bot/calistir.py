@@ -19,8 +19,22 @@ def deprem():
     b = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=14)).strftime("%Y-%m-%d")
     u = ("https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=6.5&minlatitude=35.5&maxlatitude=42.5"
          f"&minlongitude=25.5&maxlongitude=45&starttime={b}")
-    try: return [{"yer": f["properties"]["place"], "buyukluk": f["properties"]["mag"]} for f in json.loads(veri.indir(u, 2))["features"]]
+    try: return [{"yer": f["properties"]["place"], "buyukluk": f["properties"]["mag"], "ms": f["properties"]["time"], "id": f["id"]} for f in json.loads(veri.indir(u, 2))["features"]]
     except Exception as e: print("deprem verisi yok:", e); return []
+
+PETROL = ["XOM", "CVX", "COP", "OXY"]
+def vurkac(eski, yorum, dep):
+    """Vur-kaç olayları (seçenek; cüzdanda kapalı başlar). Petrol bölgesinde yeni büyük saldırı: büyük petrol hisseleri. Türkiye'de 6,8 ve üzeri deprem: çimento.
+    Aynı tür petrol olayı 30 günde bir kez sayılır. Alım ve satım kararını cuzdan.js verir."""
+    simdi = dt.datetime.now(dt.timezone.utc).timestamp() // 60; o = [a for a in eski or [] if simdi - a["dk"] < 30 * 1440]
+    p = (yorum or {}).get("petrol")
+    if p and not any(a["tur"] == "petrol" for a in o):
+        t = int(dt.datetime.fromisoformat(p["zaman"]).timestamp() // 60)
+        o.append({"id": f"p{t}", "tur": "petrol", "dk": t, "ad": p["ozet"] or p["baslik"], "url": p["url"], "liste": ["N:" + k for k in PETROL]})
+    for d in dep:
+        if d["buyukluk"] >= 6.8 and d["yer"].endswith(("Turkey", "Türkiye", "Turkiye")) and not any(a["id"] == d["id"] for a in o):
+            o.append({"id": d["id"], "tur": "deprem", "dk": int(d["ms"] // 60000), "ad": f"Türkiye'de {d['buyukluk']} büyüklüğünde deprem".replace(".", ","), "url": "", "liste": ["B:" + k for k in CIMENTO]})
+    return o
 
 def fon_endeksi(gunler, fon=None, onceki=None):
     """Para piyasası fonunun liradaki değeri, kazançtan %17,5 kesinti düşülmüş. Gerçek fon fiyatından, alınamazsa politika faizinden hesaplanır.
@@ -77,8 +91,8 @@ def main(cikti):
     btcg, ethg = veri.yahoo("BTC-USD", 5.2), veri.yahoo("ETH-USD", 5.2)
     btc, eth = (kurallar.macd_karari(veri.aylik_kripto(c)) for c in ("BTC_USDT", "ETH_USDT"))
     bh = veri.toplu([k + ".IS" for k in sorted(set(BIST) | set(CIMENTO))], 5.2); nh = veri.toplu(NDX, 5.2)
-    kesif = veri.kesif(); yh = veri.toplu(sorted((set(YENILIK) | set(kesif) | BUYUK | set(KUANTUM) | set(ABD)) - set(NDX)), 5.2)
-    dar = set(YENILIK) | set(kesif) | BUYUK | set(KUANTUM)  # fiyatı her zaman sayfaya giden hisseler; kalan ABD hisselerinden büyükler ve seçilenler eklenir
+    kesif = veri.kesif(); yh = veri.toplu(sorted((set(YENILIK) | set(kesif) | BUYUK | set(KUANTUM) | set(ABD) | set(PETROL)) - set(NDX)), 5.2)
+    dar = set(YENILIK) | set(kesif) | BUYUK | set(KUANTUM) | set(PETROL)  # fiyatı her zaman sayfaya giden hisseler; kalan ABD hisselerinden büyükler ve seçilenler eklenir
     if len(bh) < 60 or len(nh) < 60: raise SystemExit(f"eksik hisse verisi: BIST {len(bh)}, NASDAQ {len(nh)}")
     B = pd.DataFrame({k[:-3]: kapanmis(s, 16) for k, s in bh.items()}).sort_index(); N, Y = (pd.DataFrame({k: kapanmis(s, 21) for k, s in h.items()}).sort_index() for h in (nh, yh))
     kh = veri.toplu(sorted(KAT2.values()), 5.2); K2 = pd.DataFrame({k: kapanmis(s, 21) for k, s in kh.items()}).sort_index()
@@ -206,7 +220,7 @@ def main(cikti):
            "btc": btc, "eth": eth, "fon": {**(onceki.get("fon", {}) if PF is None else {"kod": pf["kod"], "ad": pf["ad"], "fiyat": float(PF.iloc[-1]), "gun": float(PF.iloc[-1] / PF.iloc[-2] - 1)}), "faiz": AY["politika_faizi"], "enflasyon": AY["yillik_enflasyon"], "tarih": AY["ayar_tarihi"],
                                            "net_yil": (1 + AY["politika_faizi"] / 100 * AY["fon_net_orani"] / 365) ** 365 - 1},
            "dagilim": {"hedef": w, "temel": AY["temel_dagilim"], "nedenler": neden}, "oneriler": oneri, "guclu": guclu, "yenilik": yenilik, "yildiz": yildiz, "kuantum": kuantum, "alanlar": YENILIK, "sepet": sepet, "yedek": yedek, "getiri": getiri, "kat2": kat2, "kaldirac": {"acik": False}, "alim": kal, "kalir": kalir, "uzak": ["N:" + k for k in sorted(uzak)], "tarama": taranan, "hareketler": hareket,
-           "deprem": dep, "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
+           "deprem": dep, "vurkac": vurkac(onceki.get("vurkac"), yorum, dep), "cimento": [k for k in CIMENTO if k in B] if dep else [], "uyarilar": uy,
            "haber": {"durum": gdurum, "ozet": (yorum or {}).get("ozet", ""), "model": (yorum or {}).get("model"), "genel": (yorum or {}).get("genel"),
                      "liste": yorum["haberler"] if yorum else [{**b, "ozet": "", "etki": None} for b in bas if b["konu"]][::3][:12]}}
 
@@ -214,12 +228,12 @@ def main(cikti):
     son = max(ndx.index[-1], xu.index[-1]); G = ndx.index.union(xu.index); G = G[G <= son][-262:]
     dol = lambda s: s.reindex(G, method="ffill")
     k_ = dol(kur); S = {"NDX": dol(ndx), "XU": dol(xu) / k_, "GOLD": dol(altin), "FON": fon_endeksi(G, PF, oku(cikti / "fiyat.json", {})) / k_, "BTC": dol(btcg), "ETH": dol(ethg), "TRY": k_}
-    for k in BIST:
+    for k in sorted(set(BIST) | set(CIMENTO)):
         if k in B: S["B:" + k] = dol(B[k].dropna()) / k_
     for k, s in (FN | EB).items(): S["B:" + k] = dol(s) / k_
     for T in (N, Y, K2):
         for k in T: S["N:" + k] = dol(T[k].dropna())
-    fy = {"gunler": [g.strftime("%Y-%m-%d") for g in G], "adlar": {"B:" + k: v for k, v in (EAD | BIST).items()} | {"B:" + k: v for k, v in FAD.items()} | {"N:" + k: v for k, v in ABD_AD.items()},
+    fy = {"gunler": [g.strftime("%Y-%m-%d") for g in G], "adlar": {"B:" + k: v for k, v in (EAD | {k[:-3]: s.attrs["ad"][:28] for k, s in bh.items()} | BIST).items()} | {"B:" + k: v for k, v in FAD.items()} | {"N:" + k: v for k, v in ABD_AD.items()},
           "s": {k: [None if pd.isna(x) else float(f"{x:.6g}") for x in s] for k, s in S.items()}}
     def yaz(ad, x): (cikti / ad).write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False), "utf-8")
     # 5 yıllık grafikler: haftalık kapanış, varlığın kendi para biriminde, her varlık ayrı küçük dosya
