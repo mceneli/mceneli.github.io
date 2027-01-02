@@ -7,7 +7,8 @@ async function main(veri, canli) {
   const DEN = process.env.FIRESTORE_EMULATOR_HOST; if (!DEN && !process.env.FIREBASE_KEY) { console.log("otomatik yönetim: anahtar yok"); return 0; }
   const oku = (a, b) => JSON.parse(fs.readFileSync(a + "/" + b, "utf8")), V = oku(veri, "veri.json"), F = oku(veri, "fiyat.json"), P = oku(canli, "canli.json");
   const dk = Date.now() / 6e4, bugun = new Date().toISOString().slice(0, 10);
-  if (!(P.f.NDX && dk - P.f.NDX[2] < 60) && !process.env.ZORLA) { console.log("otomatik yönetim: ABD borsası kapalı"); return 3; }
+  const dene = process.argv.includes("dene"); // yalnız bağlantıyı dener
+  if (!dene && !(P.f.NDX && dk - P.f.NDX[2] < 60) && !process.env.ZORLA) { console.log("otomatik yönetim: ABD borsası kapalı"); return 3; }
   C.canliKur(F, P);
 
   let proje, jeton;
@@ -21,6 +22,7 @@ async function main(veri, canli) {
   const iste = (u, o = {}) => fetch(KOK + u, { ...o, headers: { Authorization: "Bearer " + jeton, "Content-Type": "application/json" } });
   const q = await iste(DOK + ":runQuery", { method: "POST", body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "cuzdanlar" }], where: { fieldFilter: { field: { fieldPath: "oto" }, op: "EQUAL", value: { booleanValue: true } } } } }) });
   if (!q.ok) throw new Error("okuma " + q.status);
+  if (dene) { console.log("otomatik yönetim: veritabanına bağlanıldı"); return 0; }
   let kisi = 0, islem = 0, hata = 0;
   for (const { document: ilk } of await q.json()) if (ilk) {
     let d = ilk, tamam = false;

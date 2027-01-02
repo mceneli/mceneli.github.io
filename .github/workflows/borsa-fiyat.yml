@@ -37,6 +37,7 @@ jobs:
               && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" \
               && git add . && git commit -qm "Fiyat" && git push -qf "$U" borsa-canli )
           }
+          git clone -q --depth 1 --branch borsa-veri "https://github.com/${GITHUB_REPOSITORY}" /tmp/dene && timeout 60 node borsa/bot/oto.js /tmp/dene /tmp/onceki dene || true
           while :; do
             t=$(date +%s); gun=$(date -u +%u); dk=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) ))
             # hafta içi 06:50-21:10 UTC (09:50-00:10 Türkiye): BIST ve ABD borsaları

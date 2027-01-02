@@ -73,8 +73,8 @@ const kaydetYerel = () => { try { localStorage.setItem("borsa1", JSON.stringify(
 function kaydet() { D.sira.forEach(C.damgala); kaydetYerel(); if (D.uid) { clearTimeout(esitSaat); esitSaat = setTimeout(esitle, 800); } }
 
 // ---- Google ile giriş (isteğe bağlı): cüzdanlar internette de saklanır, otomatik yönetim uygulama kapalıyken de çalışır. ----
-const BULUT = window.BULUT_DENEME?.ayar || null; // Firebase web ayarı (gizli değildir)
-let bulut = null, esitSaat = 0, esitIs = null, guncel = false; // guncel: bu açılışta internetteki kayıt görüldü
+const BULUT = window.BULUT_DENEME?.ayar || { apiKey: "AIzaSyAvPujjKdemJM0lF2vKF-4B7whi-w1bdfg", authDomain: "borsa-45bc0.firebaseapp.com", projectId: "borsa-45bc0", appId: "1:522080675784:web:40ffa2e52e9906966942fd" }; // Firebase web ayarı (gizli değildir)
+let esitHata = "", bulut = null, esitSaat = 0, esitIs = null, guncel = false; // guncel: bu açılışta internetteki kayıt görüldü
 const sureli = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("süre doldu")), ms))]);
 const bulutAc = async () => bulut ||= await (await import("./bulut.js?v=1")).baslat(BULUT, window.BULUT_DENEME?.kim);
 const otoOlur = () => !D.uid || guncel; // girişliyken internetteki son hali görülmeden otomatik işlem yapılmaz: aynı gün iki kez işlenmesin
@@ -92,16 +92,16 @@ async function esitle() {
     if (!cz()) D.secili = D.sira[0]?.id || null; kaydetYerel(); if (tekrar) kaydet();
     if (s.cakisan.length) bilgi = "Bu cüzdan aynı anda başka yerde de değişti. İnternetteki hali kaldı, son işlemini kontrol et."; return degisen;
   })();
-  try { const g = await esitIs; if (g && acildi) { if (dl.open) kapat(); D.sira.forEach(c => { try { C.urune(F, c, V.endeks); C.guncelle(F, c); } catch (e) { } }); cz() ? ciz() : yeniCuzdan(true); } return g; } catch (e) { console.warn("eşitlenemedi", e && e.code || e && e.message); return false; } finally { esitIs = null; }
+  try { const g = await esitIs; if (g && acildi) { if (dl.open) kapat(); D.sira.forEach(c => { try { C.urune(F, c, V.endeks); C.guncelle(F, c); } catch (e) { } }); cz() ? ciz() : yeniCuzdan(true); } return g; } catch (e) { console.warn("eşitlenemedi", esitHata = e && e.code || e && e.message); return false; } finally { esitIs = null; }
 }
 let acildi = false, bilgi = "";
 async function girisYap(hat) {
   try {
-    const b = await bulutAc(); if (!b.kim()) await b.gir(); const k = b.kim();
+    const b = await bulutAc(); if (!b.kim()) await b.gir(); const k = b.kim(), eski = JSON.stringify(D);
     if (D.uid0 && D.uid0 !== k.uid) { localStorage.setItem("borsa1_" + D.uid0, JSON.stringify(D)); D = { ...D, sira: [], silinen: [], secili: null }; } // başka hesap: cüzdanlar karışmasın
     D.uid = D.uid0 = k.uid; D.eposta = k.ad; if (!D.taban || D.tabanKim !== k.uid) D.taban = {}; D.tabanKim = k.uid; kaydetYerel(); await esitle();
-    if (!guncel) throw new Error("eşitlenemedi"); await cuzdanlariIsle(); kapat(); cz() ? git("ev") : yeniCuzdan(true); if (cz()) hesap("Giriş yapıldı, cüzdanların internette de saklanıyor.");
-  } catch (e) { hat.textContent = e && /popup-closed|cancelled/.test(e.code || "") ? "Giriş tamamlanmadı." : "Giriş yapılamadı. İnternetini kontrol edip yeniden dene. Telefondaki cüzdanların duruyor."; }
+    if (!guncel) { D = { ...JSON.parse(eski), uid: null }; kaydetYerel(); throw { code: esitHata }; } await cuzdanlariIsle(); kapat(); cz() ? git("ev") : yeniCuzdan(true); if (cz()) hesap("Giriş yapıldı, cüzdanların internette de saklanıyor.");
+  } catch (e) { hat.textContent = e && /popup-closed|cancelled/.test(e.code || "") ? "Giriş tamamlanmadı." : /unauthorized-domain/.test(e.code || "") ? "Kurulum eksik: Firebase'de Authorized domains listesine " + location.hostname + " eklenmeli." : /permission-denied/.test(e.code || "") ? "Kurulum eksik: Firestore kuralı yayımlanmamış. Telefondaki cüzdanların duruyor." : /popup-blocked/.test(e.code || "") ? "Tarayıcı giriş penceresini engelledi. Yeniden dokun." : "Giriş yapılamadı. İnternetini kontrol edip yeniden dene. Telefondaki cüzdanların duruyor."; }
 }
 async function cikisYap() { try { clearTimeout(esitSaat); await esitle(); await (await bulutAc()).cik(); } catch (e) { } D.uid = null; guncel = false; kaydetYerel(); kapat(); ciz(); }
 function hesap(ust) {
