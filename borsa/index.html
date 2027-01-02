@@ -37,7 +37,7 @@ label{display:block;margin-top:14px;color:var(--s);font-size:13px}input,select,t
 </style></head><body>
 <main id="ic"><p class="sol">Yükleniyor…</p></main>
 <nav id="nv"></nav><dialog id="dl"></dialog>
-<script src="cuzdan.js?v=18"></script>
+<script src="cuzdan.js?v=19"></script>
 <script>
 "use strict";
 const YEREL = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -396,6 +396,19 @@ function otoKart(c, d) {
   return krt(str(kal("Otomatik yönetim"), et("AÇIK", "g")), h("p", { cls: "sol", st: "margin-top:6px" }, k.yap ? "Yeni öneriler uygulanıyor." : k.neden), r && sol(`Son işlem ${saat(r.sa)}: ${r.n} işlem, komisyon ${para(r.kom)}`),
     k.e.length > 0 && ayr("Bekleyen öneriler", ...emirListe(c, d, k.e)), h("button", { cls: "ger", on: otoPencere }, "Ayarla ›"));
 }
+const anlat = (b, ...c) => [h("p", { cls: "kal", st: "margin-top:14px" }, b), ...c.map(t => typeof t === "string" ? h("p", { cls: "sol", st: "margin-top:4px" }, t) : t)];
+function bekAnlat(c, b, tl, tut) { // cüzdanın kendi sayılarıyla örnek; 1 yıllık "Beklenen" satırlarının toplamıdır
+  const u = C.beklenti(F, c, V.fon), y = b.at(-1), dl_ = x => say(Math.abs(x), u.at(-1).d < 1000 ? 2 : 0) + " $", AD2 = { NDX: "ABD hisseleri", XU: "BIST", GOLD: "Altın", FON: "Para fonu", BTC: "Bitcoin" }, p = Object.entries(u.pay).filter(a => a[1].d > 0).sort((a, b) => b[1].d - a[1].d);
+  return [...anlat("Beklenen", "Her varlığın 1 yılda ne kadar artacağını varsayıyoruz. Seninki:", h("div", { cls: "ozt", st: "margin-top:8px" }, p.map(([k, x]) => str(h("span", { cls: "sol" }, `${AD2[k] || k}: ${dl_(x.d)} × ${yz(x.y, 0).replace("+", "")}`), kal((x.y * x.d < 0 ? "−" : "+") + dl_(x.y * x.d)))), str(h("span", { cls: "kal" }, "Toplam, 1 yılda"), kal((u.at(-1).orta < 0 ? "−" : "+") + dl_(u.at(-1).orta)))),
+      ...[u.pay.FON && `Para fonunun faizi yılda yaklaşık %${say(V.fon.net_yil * 100, 0)}. Dolar da %${say(u.ar * 100, 0)} artarsa, dolar olarak elde %${say(u.pay.FON.y * 100, 0)} kalır.`, tl && `Liraya çevirince doların artışı da eklenir, toplam ${tut(y.orta, y.d)} olur.`].filter(Boolean)),
+    ...anlat("Kötü ve İyi", `Fiyatlar her gün iner çıkar. Cüzdanındakiler son 1 yıldaki kadar oynarsa 1 yıllık kâr ya da zararın büyük ihtimalle ${tut(y.kotu, y.d)} ile ${tut(y.iyi, y.d)} arasında olur. 10 seferin yaklaşık 2'sinde bunun dışına çıkar.`),
+    ...anlat("Unutma", "Bunlar varsayım, söz değil. Vergi ve masraf dahil değil.")];
+}
+function kurAnlat(y) {
+  const a = V.fon.kur_anket, g = C.gecenYil(F), o = y.orta / y.d - 1, yu = x => "%" + say(x * 100, 1), s = (t, v) => str(h("span", { cls: "sol" }, t), kal(v));
+  return [...anlat("Beklenen", "İki sayının ortasını alıyoruz:", h("div", { cls: "ozt", st: "margin-top:8px" }, a ? s("Uzmanların 1 yıllık beklentisi", yu(a.artis)) : s("Türkiye ile ABD enflasyon farkı", yu((1 + V.fon.enflasyon / 100) / 1.025 - 1)), s("Doların son 1 yıldaki artışı", yu(g)), str(kal("Ortası"), kal(yu(o)))), `${say(y.d, 2)} ₺, ${yu(o)} artınca ${say(y.orta, 2)} ₺ eder.`, a ? "Uzmanların cevabı Merkez Bankası'nın her ay yaptığı anketten gelir." : ""),
+    ...anlat("Düşük ve Yüksek", "Bu tahmin geçmişte 1 yılda ortalama %15 kadar şaştı, aralık bunun için var. Ani bir kur sıçraması “Yüksek” sayısını da aşabilir.")];
+}
 let bekSec = null; // "$", "₺" ya da "kur"; seçilmediyse cüzdanın para birimi
 function beklentiKart(c) {
   const AD_ = { gun: "1 gün", hafta: "1 hafta", ay: "1 ay", ay3: "3 ay", ay6: "6 ay", yil: "1 yıl" }, m = bekSec || D.birim, tl = m === "₺", k = C.kurBeklenti(F, V.fon), b = m === "kur" ? k : C.beklenti(F, c, V.fon, tl); if (!C.beklenti(F, c, V.fon)) return null;
@@ -405,8 +418,7 @@ function beklentiKart(c) {
   const kart = krt(kal("Tahmini kâr ve zarar"), h("div", { cls: "arl", st: "margin-top:10px" }, [["$", "Dolar"], ["₺", "Lira"], ["kur", "Dolar kuru"]].map(([s, t]) => h("button", { cls: m === s ? "on" : "", on: () => { bekSec = s; kart.replaceWith(beklentiKart(c)); } }, t))),
     h("div", { cls: "bek" }, h("span"), (m === "kur" ? ["Düşük", "Beklenen", "Yüksek"] : ["Kötü", "Beklenen", "İyi"]).map(t => h("i", {}, t)), b.flatMap(x => [h("span", {}, AD_[x.ad]), hu(x.kotu, x.d), hu(x.orta, x.d), hu(x.iyi, x.d)])),
     m === "kur" ? not(`Bugün 1 dolar ${say(kur(), 2)} ₺.`) : tl && not(`Bunun bir kısmı yalnız kur artışıdır: cüzdanının dolar değeri hiç değişmese bile lirada 1 yılda yaklaşık +${say(art, 0)} ₺ görünür.`),
-    ayr("Nasıl hesaplanıyor?", ...(m === "kur" ? [not(V.fon.kur_anket ? `Merkez Bankası her ay uzmanlara 12 ay sonraki doları sorar (son cevap ${say(V.fon.kur_anket.deger, 2)} ₺). Bu beklenti ile kurun son 1 yıldaki gerçek artışının ortası alınır. İkisi de kendiliğinden yenilenir.` : "Türkiye ile ABD arasındaki enflasyon farkı ile kurun son 1 yıldaki gerçek artışının ortası alınır. İkisi de kendiliğinden yenilenir."), not("Kesin değildir. 1 yıllık tahmin geçmişte ortalama %15 kadar şaştı. Ani bir kur sıçraması “Yüksek” sütununu da aşabilir.")]
-      : [not("Cüzdanında bugün duran varlıkların son 1 yılda birlikte ne kadar oynadığına bakılır. Kesin değildir: 10 seferin yaklaşık 8'inde sonuç iki uç arasında kalır, kalanında daha kötü ya da daha iyi olabilir."), not("“Beklenen” için geçmişteki yüksek kazançlar kullanılmaz. Dolar olarak yılda hisselere %8, BIST'e %5, altına %4, Bitcoin'e %0 artış varsayılır. Para piyasası fonunda bugünkü faizden beklenen kur artışı düşülür. Vergi ve masraf dahil değildir.")])));
+    ayr("Nasıl hesaplanıyor?", ...(m === "kur" ? kurAnlat(k.at(-1)) : bekAnlat(c, b, tl, tut))));
   return kart;
 }
 function otoPencere() {
