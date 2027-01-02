@@ -31,7 +31,7 @@ async function main(veri, canli) {
   let proje, jeton;
   if (DEN) { proje = process.env.PROJE || "demo-borsa"; jeton = "owner"; } else {
     const a = anahtar(process.env.FIREBASE_KEY); proje = a.project_id; const t = Math.floor(Date.now() / 1e3), b = x => Buffer.from(JSON.stringify(x)).toString("base64url");
-    const g = b({ alg: "RS256", typ: "JWT" }) + "." + b({ iss: a.client_email, scope: "https://www.googleapis.com/auth/datastore" + (dene ? " https://www.googleapis.com/auth/cloud-platform" : "") + "", aud: "https://oauth2.googleapis.com/token", iat: t, exp: t + 3600 });
+    const g = b({ alg: "RS256", typ: "JWT" }) + "." + b({ iss: a.client_email, scope: "https://www.googleapis.com/auth/datastore", aud: "https://oauth2.googleapis.com/token", iat: t, exp: t + 3600 });
     const y = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: g + "." + crypto.sign("sha256", Buffer.from(g), a.private_key).toString("base64url") }) });
     if (!y.ok) throw new Error("giriş " + y.status); jeton = (await y.json()).access_token;
   }
@@ -40,7 +40,6 @@ async function main(veri, canli) {
   const q = await iste(DOK + ":runQuery", { method: "POST", body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "cuzdanlar" }], where: { fieldFilter: { field: { fieldPath: "oto" }, op: "EQUAL", value: { booleanValue: true } } } } }) });
   if (!q.ok) throw new Error("okuma " + q.status);
   if (dene) { console.log("otomatik yönetim: veritabanına bağlanıldı");
-    if (!DEN) await require("./kurulum.js")(proje, jeton);
     return 0; }
   let kisi = 0, islem = 0, hata = 0;
   for (const { document: ilk } of await q.json()) if (ilk) {
