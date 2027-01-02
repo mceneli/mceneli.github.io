@@ -218,6 +218,21 @@
     for (const a of liste) { const h = a.y === "SAT" ? sat(F, c, a.k, a.oran) : al(F, c, a.k, Math.min(a.d, c.nakit)); if (a.oto && c.v[a.k]) c.v[a.k].oto = 1; if (h) return h; }
     return null;
   }
+  // ---- otomatik yönetim: c.oto = { acik, son: son işlem günü, hedef, giris, rapor } ----
+  // Değecekse uygular: zarar sınırı ya da kötü haber, önerilen dağılımın değişmesi ve eklenen para beklemez; kalan düzeltmeler en çok haftada bir ve masrafı tutarın %1'ini geçmiyorsa.
+  function otoKarar(F, c, hedef, sec) {
+    const o = c.oto || {}, e = emirler(F, c, hedef, sec); if (!e.length) return { e, yap: false, neden: "Portföyün önerilen dağılımda." };
+    if (sec && sec.zaman && Date.now() - Date.parse(sec.zaman) > 4 * 864e5) return { e, yap: false, neden: "Öneriler 4 günden eski. Yenileri gelene kadar işlem yapılmıyor." };
+    const kom = e.reduce((t, a) => t + komisyon(c, a.k), 0), tutar = e.reduce((t, a) => t + a.d, 0);
+    if (!o.son || o.hedef !== JSON.stringify(hedef) || (c.giris || []).length !== (o.giris || 0) || e.some(a => a.y === "SAT" && cikisNedeni(F, c, a.k, sec))) return { e, yap: true };
+    if ((Date.parse(bugun(F)) - Date.parse(o.son)) / 864e5 < 7) return { e, yap: false, neden: "Küçük sapmalar için haftada en çok bir kez işlem yapılır." };
+    return kom > tutar * 0.01 ? { e, yap: false, neden: "Masrafı faydasından büyük olacağı için beklemede." } : { e, yap: true };
+  }
+  function otoUygula(F, c, hedef, sec) {
+    if (!c.oto || !c.oto.acik) return null; const k = otoKarar(F, c, hedef, sec); if (!k.yap) return null;
+    const n0 = c.islem.length, h = uygula(F, c, k.e), y = c.islem.slice(0, c.islem.length - n0); for (const i of y) i.tip = "oto";
+    c.oto = { acik: true, son: bugun(F), hedef: JSON.stringify(hedef), giris: (c.giris || []).length, rapor: { sa: simdi(), n: y.length, kom: y.reduce((t, i) => t + (i.kom || 0), 0) } }; return h || y.length;
+  }
   // ---- vergi ve masraf tahmini. ABD hissesi (ve ABD fonuyla alınan altın) kazancı lira üstünden yıllık beyan edilir; BIST hissesi ve hisse yoğun fon %0, kripto için özel vergi yok, para piyasası fonunun stopajı getirisinden düşülmüş. ----
   const ayi = g => new Date(g * 864e5).toISOString().slice(0, 7), ayEk = (a, n) => { const [y, m] = a.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
   function endeks(ufe, al, sat) { // alıştan önceki aydan satıştan önceki aya Yİ-ÜFE artışı; %10'un altındaysa uygulanmaz
@@ -249,5 +264,5 @@
     const s = Object.entries(l).sort((a, b) => b[1] - a[1]), nd = [fiyat("NDX", ilkG), sonP("NDX")];
     return { ay, bitti, bas, son: son1, giris, kar, oran: kar / Math.max(1, bas + giris), ndx: nd[0] ? nd[1] / nd[0] - 1 : null, iyi: s.filter(a => a[1] > 0).slice(0, 3), kotu: s.filter(a => a[1] < 0).slice(-3).reverse(), islem: ayIs.length, kom: ayIs.reduce((t, i) => t + (i.kom || 0), 0) };
   }
-  g.Cuzdan = { gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
+  g.Cuzdan = { gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
 })(typeof window === "undefined" ? globalThis : window);

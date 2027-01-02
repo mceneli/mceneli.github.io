@@ -136,6 +136,15 @@ def gucluler(P, ndx, adet=6):
                     "karar": "AL" if en and s.iloc[-1] > s.tail(200).mean() else "BEKLE"})
     return sorted(cik, key=lambda a: (a["karar"] != "AL", a["dusus"] is None, -a["g"][3]))[:adet]
 
+def sektor_sinirla(l, adet, teknoloji="Teknoloji", tek_sinir=4, sinir=2):
+    """Sıralı listeden en çok 4 teknoloji, diğer her sektörden en çok 2 hisse. Denemede kazanç aynı kaldı, son yıllardaki en kötü düşüş azaldı."""
+    say, o = {}, []
+    for a in l:
+        s = a["sektor"]
+        if say.get(s, 0) < (tek_sinir if s == teknoloji else sinir): o.append(a); say[s] = say.get(s, 0) + 1
+        if len(o) == adet: break
+    return o
+
 def agirlik(yil, tavan=.20, taban=.07):
     """Hisse payları 1 yıllık getiriyle orantılı; tek hisse sepetin %20'sini geçmez (az hissede sınır gevşer)."""
     n = len(yil)

@@ -12,7 +12,7 @@ AYLAR = {a: i + 1 for i, a in enumerate("Ocak Şubat Mart Nisan Mayıs Haziran T
 MONTHS = {a: i + 1 for i, a in enumerate("January February March April May June July August September October November December".split())}
 # kaynak: [ekranda görünen ad, kaç gün alınamazsa uyarılır]
 ADLAR = {"faiz": ("Merkez Bankası faizi", 14), "tufe": ("Türkiye enflasyonu", 14), "ppk": ("Merkez Bankası takvimi", 45), "fed": ("Fed takvimi", 45),
-         "ufe": ("üretici fiyatları", 45), "bist": ("BIST 100 listesi", 30), "ndx": ("NASDAQ 100 listesi", 30), "tekno": ("teknoloji şirketleri listesi", 30), "fon": ("hisse yoğun fonlar", 45), "yenilik": ("yenilikçi şirketler listesi", 30), "ppf": ("para piyasası fonu", 45)}
+         "ufe": ("üretici fiyatları", 45), "bist": ("BIST 100 listesi", 30), "ndx": ("NASDAQ 100 listesi", 30), "tekno": ("teknoloji şirketleri listesi", 30), "fon": ("hisse yoğun fonlar", 45), "yenilik": ("yenilikçi şirketler listesi", 30), "ppf": ("para piyasası fonu", 45), "abd": ("ABD hisseleri listesi", 30)}
 
 def metin(u):
     t = indir(u, 2).decode("utf-8", "ignore")
@@ -87,6 +87,24 @@ def tekno():
     q = [x for x in al("ms_technology") if x.get("quoteType") == "EQUITY" and x["symbol"].isalpha() and x.get("exchange") in ("NMS", "NYQ", "NGM")]
     c = [x["symbol"] for x in al("semiconductors") if x["symbol"].isalpha()]; assert len(q) > 80 and len(c) > 20
     return {"hepsi": [x["symbol"] for x in q], "buyuk": [x["symbol"] for x in q if (x.get("marketCap") or 0) >= 6e10], "cip": c}
+
+SEKTOR = {"technology": "Teknoloji", "industrials": "Sanayi", "energy": "Enerji", "utilities": "Elektrik, su ve gaz", "healthcare": "Sağlık", "financial_services": "Finans", "consumer_cyclical": "Perakende, otomobil ve turizm",
+          "consumer_defensive": "Gıda ve temel tüketim", "communication_services": "İletişim ve medya", "basic_materials": "Hammadde", "real_estate": "Gayrimenkul"}
+
+def abd():
+    """ABD borsalarındaki (NYSE, NASDAQ, AMEX) 10 milyar doların üstündeki bütün hisseler: {kod: [sektör, piyasa değeri milyar $]}. Günde en az 50 milyon dolar işlem görenler."""
+    o, ad = {}, {}
+    for s, tr in SEKTOR.items():
+        for bas in range(0, 1500, 250):
+            q = json.loads(indir(f"https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=ms_{s}&count=250&start={bas}", 2))["finance"]["result"][0]["quotes"]
+            for x in q:
+                m, h = x.get("marketCap") or 0, (x.get("averageDailyVolume3Month") or 0) * (x.get("regularMarketPrice") or 0); n = x.get("longName") or x["symbol"]
+                if x.get("quoteType") != "EQUITY" or not x["symbol"].isalpha() or x.get("exchange") not in ("NMS", "NYQ", "NGM", "NCM", "ASE") or m < 1e10 or h < 5e7: continue
+                if n in ad and ad[n][1] >= h: continue  # aynı şirketin iki hissesinden çok işlem göreni
+                if n in ad: o.pop(ad[n][0], None)
+                ad[n] = (x["symbol"], h); o[x["symbol"]] = [tr, round(m / 1e9)]
+            if len(q) < 250: break
+    assert len(o) > 500; return o
 
 # ---- yenilikçi küçük şirketler ----
 ALANLAR = ["Kuantum", "Çip", "Yapay zekâ altyapısı", "Yapay zekâ", "Uzay", "Nükleer", "Robot", "Uçan araç ve sürücüsüz", "Yeni enerji ve batarya"]
@@ -230,5 +248,6 @@ def uygula(k):
     if d("yenilik"):
         y = dict(d("yenilik")); S.YENILIK.clear(); S.YENILIK.update(y)
         S.KUANTUM[:] = S.KUANTUM_BUYUK + [c for c, a in y.items() if a == "Kuantum"]
+    if d("abd"): S.ABD.clear(); S.ABD.update(d("abd"))
     for c in set(S.YENILIK) & set(S.NDX): del S.YENILIK[c]
     S.TEKNO &= set(S.NDX); S.BUYUK -= set(S.NDX)
