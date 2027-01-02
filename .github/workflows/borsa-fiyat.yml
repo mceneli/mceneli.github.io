@@ -23,6 +23,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
         run: |
           git clone -q --depth 1 --branch borsa-canli "https://github.com/${GITHUB_REPOSITORY}" /tmp/onceki && cp /tmp/onceki/canli.json /tmp/neden.json || true
           U="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"; bas=$(date +%s); hata=0; ilk=1
@@ -40,7 +41,10 @@ jobs:
             t=$(date +%s); gun=$(date -u +%u); dk=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) ))
             # hafta içi 06:50-21:10 UTC (09:50-00:10 Türkiye): BIST ve ABD borsaları
             if [ "$gun" -le 5 ] && [ "$dk" -ge 410 ] && [ "$dk" -le 1270 ] || { [ -n "$ilk" ] && [ "$GITHUB_EVENT_NAME" = push ]; }; then
-              if cek; then hata=0; echo "$(date -u +%H:%M) yenilendi"; else hata=$((hata+1)); echo "$(date -u +%H:%M) alınamadı ($hata)"; fi
+              if cek; then hata=0; echo "$(date -u +%H:%M) yenilendi"
+                # hafta içi 14:45 UTC (17:45 Türkiye) sonrası ilk turda: uygulaması kapalı olanların otomatik yönetimi, günde bir kez
+                if [ "$gun" -le 5 ] && [ "$dk" -ge 883 ] && [ ! -f "/tmp/oto-$(date -u +%F)" ]; then timeout 120 node borsa/bot/oto.js /tmp/veri /tmp/canli && touch "/tmp/oto-$(date -u +%F)" || true; fi
+              else hata=$((hata+1)); echo "$(date -u +%H:%M) alınamadı ($hata)"; fi
               [ "$hata" -ge 6 ] && exit 1
             elif [ "$gun" -le 5 ] && [ "$dk" -ge 300 ] && [ "$dk" -lt 410 ]; then echo "açılış bekleniyor"
             else echo "borsalar kapalı"; exit 0; fi

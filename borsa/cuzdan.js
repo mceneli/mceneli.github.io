@@ -278,6 +278,32 @@
     }
     return null;
   }
+  // ---- gün içi fiyatlar: P = canli.json { f: { varlık: [fiyat, önceki kapanış, dakika] } } ----
+  const GRAM = 31.1034768;
+  function canliKur(F, P) { // gün içi fiyatları dolar fiyatına çevir
+    F.s.GRAM = F.s.GOLD.map(x => x && x / GRAM); if (P && P.f.GOLD && P.f.TRY) { const a = P.f.GOLD, b = P.f.TRY; P.f.GRAM = [a[0] * b[0] / GRAM, a[1] && b[1] ? a[1] * b[1] / GRAM : null, a[2]]; }
+    delete F.canli; delete F.canliGun; const gunS = kapanis(F, "TRY"), sg = F.gunler[F.gunler.length - 1], o = {}; let g = sg;
+    if (P && P.f.TRY) {
+      const T = P.f.TRY[0];
+      for (const [k, v] of Object.entries(P.f)) if (F.s[k] && v[0] > 0 && gunu(v[2]) >= sg) { o[k] = tlMi(k) || k === "GRAM" ? v[0] / T : v[0]; if (!["TRY", "BTC", "ETH"].includes(k) && gunu(v[2]) > g) g = gunu(v[2]); }
+      o.FON = kapanis(F, "FON") * gunS / T;
+    }
+    F.canli = o; F.canliGun = g; F.canliDk = Object.fromEntries(Object.entries(P ? P.f : {}).map(([k, v]) => [k, v[2]]));
+  }
+  // ---- birden çok cihaz ve sunucu: cüzdanın özü değişince damgası (c.deg) yenilenir, eşitlemede damgaya bakılır. ----
+  const oz = c => JSON.stringify([c.ad, c.baslangic, Math.round(c.nakit * 100), c.islem.length, (c.islem[0] || {}).sa, (c.emir || []).map(e => e.id), c.komAbd, c.komBist, c.kurF, (c.giris || []).length, c.oto, c.vk, Object.entries(c.v).map(([k, h]) => [k, Math.round(h.m * 100)])]);
+  function damgala(c) { const s = oz(c); let t = 5381; for (let i = 0; i < s.length; i++) t = (t * 33 ^ s.charCodeAt(i)) >>> 0; if (c.oz !== t) { c.oz = t; c.deg = Math.max(Date.now(), (c.deg || 0) + 1); } }
+  // taban: son eşitlemedeki damgalar. Yalnız bir taraf değiştiyse o kalır; ikisi de değiştiyse internetteki kalır (sunucu o gün işlem yapmış olabilir), ilk eşitlemede yenisi kalır.
+  function birlestir(yerel, uzak, taban = {}) {
+    const u = uzak || { sira: [], silinen: [] }, silinen = [...new Set([...(u.silinen || []), ...(yerel.silinen || [])])].slice(-100), sira = [], gelen = [], cakisan = [];
+    const ul = new Map(u.sira.map(c => [c.id, c])), sec = (y, z) => {
+      const a = y.deg !== taban[y.id], b = z.deg !== taban[y.id]; if (y.deg === z.deg) return (z.iz || []).length > (y.iz || []).length ? z : y;
+      if (!a) return z; if (!b) return y; if (taban[y.id] === undefined) return (z.deg || 0) > (y.deg || 0) ? z : y; cakisan.push(y.id); return z;
+    };
+    for (const y of yerel.sira) { if (silinen.includes(y.id)) continue; const z = ul.get(y.id); ul.delete(y.id); const s = z ? sec(y, z) : y; if (s !== y) gelen.push(y.id); sira.push(s); }
+    for (const z of ul.values()) if (!silinen.includes(z.id)) { sira.push(z); gelen.push(z.id); }
+    return { kayit: { sira, silinen }, gelen, cakisan, ayni: !!uzak && JSON.stringify({ sira, silinen }) === JSON.stringify({ sira: u.sira, silinen: u.silinen || [] }) };
+  }
   // ---- vergi ve masraf tahmini. ABD hissesi (ve ABD fonuyla alınan altın) kazancı lira üstünden yıllık beyan edilir; BIST hissesi ve hisse yoğun fon %0, kripto için özel vergi yok, para piyasası fonunun stopajı getirisinden düşülmüş. ----
   const ayi = g => new Date(g * 864e5).toISOString().slice(0, 7), ayEk = (a, n) => { const [y, m] = a.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
   function endeks(ufe, al, sat) { // alıştan önceki aydan satıştan önceki aya Yİ-ÜFE artışı; %10'un altındaysa uygulanmaz
@@ -309,5 +335,5 @@
     const s = Object.entries(l).sort((a, b) => b[1] - a[1]), nd = [fiyat("NDX", ilkG), sonP("NDX")];
     return { ay, bitti, bas, son: son1, giris, kar, oran: kar / Math.max(1, bas + giris), ndx: nd[0] ? nd[1] / nd[0] - 1 : null, iyi: s.filter(a => a[1] > 0).slice(0, 3), kotu: s.filter(a => a[1] < 0).slice(-3).reverse(), islem: ayIs.length, kom: ayIs.reduce((t, i) => t + (i.kom || 0), 0) };
   }
-  g.Cuzdan = { gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, vk, parabol, vkCikis, vkEmirler, vkUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
+  g.Cuzdan = { canliKur, damgala, birlestir, gercek, endeks, dilimle, ayOzet, buyukluk, hedefle, TEMEL, kova, seri, son, kapanis, bugun, komisyon, yeni, deger1, deger, al, sat, alKaynakli, alinabilir, kaynaklar, urune, guncelle, izle, emirler, uygula, otoKarar, otoUygula, vk, parabol, vkCikis, vkEmirler, vkUygula, asil, bagli, kendi, dolar, hemen, asagiMi, ayrilabilir, emirVer, emirIptal, paraEkle, girisSonra, emirIsle };
 })(typeof window === "undefined" ? globalThis : window);
