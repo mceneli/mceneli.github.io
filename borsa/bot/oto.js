@@ -3,11 +3,17 @@
 // Çıkış: 0 = bugünlük tamam (ya da kurulum yok), 3 = ABD borsası kapalı, sonra yeniden bak, 1 = hata.
 const fs = require("fs"), crypto = require("crypto"); require("../cuzdan.js"); const C = globalThis.Cuzdan;
 
+const PROJE = "borsa-45bc0", HESAP = ""; // gizli değildir
 // Telefonda kopyalanırken bozulmuş olabilir (eksik süslü ayraç, kıvrık tırnak, gerçek satır sonu): gereken üç alan ayıklanır.
 function anahtar(s) {
   try { const a = JSON.parse(s); if (a.private_key && a.client_email) return a; } catch (e) { }
   const t = s.replace(/[\u201c\u201d\u201e\u00ab\u00bb]/g, '"'), al = n => (t.match(new RegExp('"?' + n + '"?\\s*:\\s*"([^"]+)"')) || [])[1];
   const a = { project_id: al("project_id"), client_email: al("client_email"), private_key: (al("private_key") || "").replace(/\\n/g, "\n") };
+  if (!a.private_key) { // yalnız anahtarın kendisi yapıştırılmış: gizli olmayan iki bilgi aşağıdan tamamlanır
+    const g = s.replace(/-----[A-Z ]+-----/g, "").replace(/\\n/g, "").replace(/[^A-Za-z0-9+/=]/g, ""), pem = "-----BEGIN PRIVATE KEY-----\n" + g.replace(/(.{64})/g, "$1\n") + "\n-----END PRIVATE KEY-----\n";
+    try { crypto.createPrivateKey(pem); a.private_key = pem; console.log("FIREBASE_KEY yalnız anahtarın kendisi, geçerli"); } catch (e) { console.log("FIREBASE_KEY tek başına geçerli bir anahtar değil"); }
+    a.project_id ||= PROJE; a.client_email ||= HESAP;
+  }
   if (!a.project_id || !a.client_email || !/BEGIN PRIVATE KEY[\s\S]+END PRIVATE KEY/.test(a.private_key)) { // neyin eksik olduğu yazılır, içerik asla
     console.log("FIREBASE_KEY eksik ya da yanlış. uzunluk:", s.length, "proje:", !!a.project_id, "hesap:", !!a.client_email, "anahtar başı:", /BEGIN PRIVATE KEY/.test(s), "anahtar sonu:", /END PRIVATE KEY/.test(s), "web ayarı mı:", /apiKey/.test(s)); throw new Error("anahtar biçimi");
   }
