@@ -32,6 +32,14 @@ def fon_endeksi(gunler, fon=None, onceki=None):
         if f and t and pd.Timestamp(g) in s.index: return s * (f * t / s[pd.Timestamp(g)])
     return s
 
+def fon_oku(kod, dosya):
+    """Fonun günlük fiyatı; TEFAS'a ulaşılamazsa son başarılı çalışmada saklanan fiyatlar (en çok 30 gün eski)."""
+    try: return kaynak.fon_fiyat(kod)
+    except Exception as e:
+        x = oku(dosya, []); s = pd.Series({pd.Timestamp(m * 60, unit="s").normalize(): v for m, v in x}, dtype=float).sort_index()
+        if len(s) < 200 or (pd.Timestamp.now() - s.index[-1]).days > 30: raise
+        print("fon fiyatı saklanandan alındı:", kod, type(e).__name__, s.index[-1].date()); return s
+
 def oku(p, yoksa):
     try: return json.loads(p.read_text("utf-8"))
     except Exception: return yoksa
@@ -83,11 +91,11 @@ def main(cikti):
     K2 = pd.concat([K2] + [kapanmis(s, 21).rename(k) for k, s in es.items()], axis=1).sort_index(); EB = {k[:-3]: kapanmis(s, 16) for k, s in eb.items()}; EAD = {k[:-3]: s.attrs["ad"][:28] for k, s in eb.items()}
     secili = (KY.get("fon") or {"d": []})["d"]
     for a in secili + [{"kod": k, "ad": v} for k, v in eski_fon.items() if k not in {x["kod"] for x in secili}][:15]:
-        try: FN[a["kod"]] = kaynak.fon_fiyat(a["kod"]); FAD[a["kod"]] = a["ad"]
+        try: FN[a["kod"]] = fon_oku(a["kod"], cikti / f"b/B_{a['kod']}.json"); FAD[a["kod"]] = a["ad"]
         except Exception as e: print("fon fiyatı alınamadı:", a["kod"], type(e).__name__)
     FN = {k: s for k, s in FN.items() if len(s) > 200}; secili = [a["kod"] for a in secili if a["kod"] in FN]
     PF = None; pf = (KY.get("ppf") or {"d": None})["d"]
-    try: PF = kaynak.fon_fiyat(pf["kod"]) if pf else None
+    try: PF = fon_oku(pf["kod"], cikti / "b/FON.json") if pf else None
     except Exception as e: print("para piyasası fonu fiyatı alınamadı:", type(e).__name__)
     ABD_AD = {k: s.attrs["ad"].split(",")[0].replace(" Inc.", "").replace(" Corporation", "").replace(" Holdings", "")[:28] for h in (es, nh, yh) for k, s in h.items()} | {"SPCX": "SpaceX", "IBM": "IBM", "GOOGL": "Google (Alphabet)", "TSM": "TSMC"}
     son2 = N.index[-1]  # fiyatı güncel olmayan (kapanmış olabilecek) 2x fonlar listeye girmez
@@ -214,7 +222,7 @@ def main(cikti):
         q = s.groupby(s.index.to_period("W")).tail(1)
         if s.index[0] != q.index[0]: q = pd.concat([s.iloc[:1], q])
         yaz(f"b/{k}.json", [[int(t.timestamp() // 60) + 720, float(f"{v:.6g}")] for t, v in q.items()])
-    if PF is not None: yaz("b/FON.json", [[int(t.timestamp() // 60) + 720, float(f"{v:.7g}")] for t, v in PF.items()])
+    for ad, s in ({"B_" + k: s for k, s in FN.items()} | ({} if PF is None else {"FON": PF})).items(): yaz(f"b/{ad}.json", [[int(t.timestamp() // 60) + 720, float(f"{v:.7g}")] for t, v in s.items()])  # günlük saklanır: kaynak kapalıyken buradan okunur
     yaz("veri.json", cik); yaz("fiyat.json", fy); yaz("gecmis.json", kayit); yaz("kaynak.json", KY)
 
     gm = [f"{a['ad']} {'+' if a['gun'] > 0 else '-'}%{abs(a['gun']) * 100:.1f}".replace(".", ",") for a in hareket if a["gun"] > 0][:5]

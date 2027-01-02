@@ -10,7 +10,7 @@
   const abdMi = k => k === "NDX" || k === "GOLD" || k.startsWith("N:");
   const komisyon = (c, k) => abdMi(k) ? c.komAbd : k.startsWith("B:") || k === "XU" ? c.komBist : 0;
   const yeni = (ad, para) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ad, baslangic: para, nakit: para, v: {}, islem: [], iz: [], emir: [], bildir: [], komAbd: 1.5, komBist: 0 });
-  const deger1 = (F, k, h) => { const p = son(F, k); return p == null ? h.m : Math.max(0, h.u * p - h.b); };
+  const deger1 = (F, k, h) => { const p = son(F, k); return p != null ? Math.max(0, h.u * p - h.b) : h.rp > 0 ? Math.max(0, h.u * h.rp - h.b) : h.m; }; // fiyat alınamıyorsa son bilinen fiyat
   // Sonradan eklenen (ya da çekilen) para kâr sayılmaz.
   function paraEkle(F, c, d) {
     if (!isFinite(d) || !d) return "Bir tutar yaz."; if (d < 0 && -d > c.nakit + 0.005) return "Çekmek için cüzdanda bu kadar nakit yok. Önce bir şey sat.";
@@ -98,6 +98,7 @@
   function guncelle(F, c, atla = []) {
     const G = F.gunler, sonG = G[G.length - 1], olay = [];
     c.bildir = Array.isArray(c.bildir) ? c.bildir : []; c.emir = (Array.isArray(c.emir) ? c.emir : []).filter(e => e && typeof e.k === "string" && F.s[seri(e.k)] && e.f > 0 && isFinite(e.son) && (e.y === "AL" ? e.d > 0 : e.y === "SAT" && e.u > 0) && (e.tip === "limit" || e.tip === "stop"));
+    for (const h of Object.values(c.v)) if (!isFinite(Date.parse(h.ilk))) h.ilk = sonG;
     for (const h of Object.values(c.v)) if (h.tl == null) h.tl = h.m * (F.s.TRY[G.indexOf(h.ilk)] || son(F, "TRY"));
     for (const e of c.emir) { const s = F.s[seri(e.k)], i = G.indexOf(e.rg), o = i >= 0 && s[i] && e.k[1] === ":" ? e.rp / s[i] : 1; if (Math.abs(o - 1) > 0.04) { e.f /= o; if (e.u) e.u *= o; } e.rg = sonG; e.rp = kapanis(F, e.k); }
     for (const [k, h] of Object.entries(c.v)) {
