@@ -3,6 +3,17 @@
 // Çıkış: 0 = bugünlük tamam (ya da kurulum yok), 3 = ABD borsası kapalı, sonra yeniden bak, 1 = hata.
 const fs = require("fs"), crypto = require("crypto"); require("../cuzdan.js"); const C = globalThis.Cuzdan;
 
+// Telefonda kopyalanırken bozulmuş olabilir (eksik süslü ayraç, kıvrık tırnak, gerçek satır sonu): gereken üç alan ayıklanır.
+function anahtar(s) {
+  try { const a = JSON.parse(s); if (a.private_key && a.client_email) return a; } catch (e) { }
+  const t = s.replace(/[\u201c\u201d\u201e\u00ab\u00bb]/g, '"'), al = n => (t.match(new RegExp('"?' + n + '"?\\s*:\\s*"([^"]+)"')) || [])[1];
+  const a = { project_id: al("project_id"), client_email: al("client_email"), private_key: (al("private_key") || "").replace(/\\n/g, "\n") };
+  if (!a.project_id || !a.client_email || !/BEGIN PRIVATE KEY[\s\S]+END PRIVATE KEY/.test(a.private_key)) { // neyin eksik olduğu yazılır, içerik asla
+    console.log("FIREBASE_KEY eksik ya da yanlış. uzunluk:", s.length, "proje:", !!a.project_id, "hesap:", !!a.client_email, "anahtar başı:", /BEGIN PRIVATE KEY/.test(s), "anahtar sonu:", /END PRIVATE KEY/.test(s), "web ayarı mı:", /apiKey/.test(s)); throw new Error("anahtar biçimi");
+  }
+  return a;
+}
+
 async function main(veri, canli) {
   const DEN = process.env.FIRESTORE_EMULATOR_HOST; if (!DEN && !process.env.FIREBASE_KEY) { console.log("otomatik yönetim: anahtar yok"); return 0; }
   const oku = (a, b) => JSON.parse(fs.readFileSync(a + "/" + b, "utf8")), V = oku(veri, "veri.json"), F = oku(veri, "fiyat.json"), P = oku(canli, "canli.json");
@@ -13,7 +24,7 @@ async function main(veri, canli) {
 
   let proje, jeton;
   if (DEN) { proje = process.env.PROJE || "demo-borsa"; jeton = "owner"; } else {
-    const a = JSON.parse(process.env.FIREBASE_KEY); proje = a.project_id; const t = Math.floor(Date.now() / 1e3), b = x => Buffer.from(JSON.stringify(x)).toString("base64url");
+    const a = anahtar(process.env.FIREBASE_KEY); proje = a.project_id; const t = Math.floor(Date.now() / 1e3), b = x => Buffer.from(JSON.stringify(x)).toString("base64url");
     const g = b({ alg: "RS256", typ: "JWT" }) + "." + b({ iss: a.client_email, scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.readonly", aud: "https://oauth2.googleapis.com/token", iat: t, exp: t + 3600 });
     const y = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: g + "." + crypto.sign("sha256", Buffer.from(g), a.private_key).toString("base64url") }) });
     if (!y.ok) throw new Error("giriş " + y.status); jeton = (await y.json()).access_token;
