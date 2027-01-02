@@ -3,7 +3,7 @@
 // Çıkış: 0 = bugünlük tamam (ya da kurulum yok), 3 = ABD borsası kapalı, sonra yeniden bak, 1 = hata.
 const fs = require("fs"), crypto = require("crypto"); require("../cuzdan.js"); const C = globalThis.Cuzdan;
 
-const PROJE = "borsa-45bc0", HESAP = ""; // gizli değildir
+const PROJE = "borsa-45bc0", HESAP = "firebase-adminsdk-fbsvc@borsa-45bc0.iam.gserviceaccount.com"; // gizli değildir
 // Telefonda kopyalanırken bozulmuş olabilir (eksik süslü ayraç, kıvrık tırnak, gerçek satır sonu): gereken üç alan ayıklanır.
 function anahtar(s) {
   try { const a = JSON.parse(s); if (a.private_key && a.client_email) return a; } catch (e) { }
@@ -31,7 +31,7 @@ async function main(veri, canli) {
   let proje, jeton;
   if (DEN) { proje = process.env.PROJE || "demo-borsa"; jeton = "owner"; } else {
     const a = anahtar(process.env.FIREBASE_KEY); proje = a.project_id; const t = Math.floor(Date.now() / 1e3), b = x => Buffer.from(JSON.stringify(x)).toString("base64url");
-    const g = b({ alg: "RS256", typ: "JWT" }) + "." + b({ iss: a.client_email, scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.readonly", aud: "https://oauth2.googleapis.com/token", iat: t, exp: t + 3600 });
+    const g = b({ alg: "RS256", typ: "JWT" }) + "." + b({ iss: a.client_email, scope: "https://www.googleapis.com/auth/datastore" + (dene ? " https://www.googleapis.com/auth/cloud-platform" : "") + "", aud: "https://oauth2.googleapis.com/token", iat: t, exp: t + 3600 });
     const y = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: g + "." + crypto.sign("sha256", Buffer.from(g), a.private_key).toString("base64url") }) });
     if (!y.ok) throw new Error("giriş " + y.status); jeton = (await y.json()).access_token;
   }
@@ -40,11 +40,7 @@ async function main(veri, canli) {
   const q = await iste(DOK + ":runQuery", { method: "POST", body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "cuzdanlar" }], where: { fieldFilter: { field: { fieldPath: "oto" }, op: "EQUAL", value: { booleanValue: true } } } } }) });
   if (!q.ok) throw new Error("okuma " + q.status);
   if (dene) { console.log("otomatik yönetim: veritabanına bağlanıldı");
-    if (!DEN) try { // kişiye özel erişim kuralı yayımlanmış mı
-      const R = "https://firebaserules.googleapis.com/v1/", al = async u => { const y = await fetch(R + u, { headers: { Authorization: "Bearer " + jeton } }); if (!y.ok) throw new Error(y.status); return y.json(); };
-      const k = (await al((await al(`projects/${proje}/releases/cloud.firestore`)).rulesetName)).source.files.map(a => a.content).join("\n").replace(/\s+/g, " ");
-      console.log("erişim kuralı:", /match \/cuzdanlar\/\{kisi\}/.test(k) && /request\.auth\.uid == kisi/.test(k) ? "tamam" : "EKSİK", /if true|request\.time/.test(k) ? "HERKESE AÇIK" : "");
-    } catch (e) { console.log("erişim kuralı okunamadı", e.message); }
+    if (!DEN) await require("./kurulum.js")(proje, jeton);
     return 0; }
   let kisi = 0, islem = 0, hata = 0;
   for (const { document: ilk } of await q.json()) if (ilk) {
